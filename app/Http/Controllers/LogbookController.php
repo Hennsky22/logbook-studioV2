@@ -3,73 +3,110 @@
 namespace App\Http\Controllers;
 
 use App\Models\Logbook;
+use App\Models\Item;
 use App\Models\ChecklistPemeriksaan;
 use App\Models\ChecklistKeteranganHarian;
 use App\Models\ChecklistCrewHarian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class LogbookController extends Controller
 {
     /**
-     * Dashboard dan daftar logbook berdasarkan studio.
+     * Dashboard admin Logbook Studio.
+     * Statistik kondisi hanya mengambil pemeriksaan terbaru setiap barang pada hari ini.
+     * Karena dibatasi tanggal hari ini, rekap akan mulai dari nol pada hari berikutnya
+     * sampai ada pemeriksaan baru yang disimpan.
      */
     public function index(Request $request)
     {
-        $hariIni = now()->toDateString();
+        $hariIni = now('Asia/Jakarta')->toDateString();
 
-        $totalLogbook = Logbook::whereDate('tanggal', $hariIni)->count();
-
-        $studioBerita = Logbook::where('studio', 'berita')
-            ->whereDate('tanggal', $hariIni)
-            ->count();
-
-        $studioPenyiaran = Logbook::where('studio', 'penyiaran')
-            ->whereDate('tanggal', $hariIni)
-            ->count();
-
-        $studioMcr = Logbook::where('studio', 'mcr')
-            ->whereDate('tanggal', $hariIni)
-            ->count();
-
-        $pilihanStudio = [
-            'berita' => 'berita',
-            'penyiaran' => 'penyiaran',
-            'mcr' => 'mcr',
-            'Studio Berita' => 'berita',
-            'Studio Penyiaran' => 'penyiaran',
-            'Master Control Room' => 'mcr',
+        $studios = [
+            [
+                'database' => 'Studio Master Control Room',
+                'nama' => 'Master Control Room',
+                'kode' => 'STUDIO 01',
+                'slug' => 'mcr',
+            ],
+            [
+                'database' => 'Studio Berita',
+                'nama' => 'Studio Berita',
+                'kode' => 'STUDIO 02',
+                'slug' => 'berita',
+            ],
+            [
+                'database' => 'Studio Penyiaran',
+                'nama' => 'Studio 9',
+                'kode' => 'STUDIO 03',
+                'slug' => 'penyiaran',
+            ],
         ];
 
-        $studioDipilih = $request->query('studio');
-        $kodeStudio = $pilihanStudio[$studioDipilih] ?? null;
+        $ringkasanStudio = collect();
+        $totalBarang = 0;
+        $totalBaik = 0;
+        $totalError = 0;
+        $totalRusak = 0;
+        $totalSudahDiperiksa = 0;
+        $totalBelumDiperiksa = 0;
 
-        $query = Logbook::whereDate('tanggal', $hariIni);
+        foreach ($studios as $studio) {
+            $items = Item::where('studio', $studio['database'])->get();
+            $totalItemStudio = $items->count();
 
-        if ($kodeStudio !== null) {
-            $query->where('studio', $kodeStudio);
+            // Jika satu barang diperiksa lebih dari sekali hari ini, gunakan catatan terakhir.
+            $pemeriksaanHariIni = ChecklistPemeriksaan::with('item')
+                ->whereDate('tanggal_pemeriksaan', $hariIni)
+                ->whereIn('item_id', $items->pluck('id'))
+                ->orderByDesc('id')
+                ->get()
+                ->unique('item_id')
+                ->values();
+
+            $baik = $pemeriksaanHariIni->where('kondisi', 'Baik')->count();
+            $error = $pemeriksaanHariIni->where('kondisi', 'Error')->count();
+            $rusak = $pemeriksaanHariIni->where('kondisi', 'Rusak')->count();
+            $sudahDiperiksa = $pemeriksaanHariIni->count();
+            $belumDiperiksa = max(0, $totalItemStudio - $sudahDiperiksa);
+
+            $ringkasanStudio->push((object) [
+                'nama' => $studio['nama'],
+                'database' => $studio['database'],
+                'kode' => $studio['kode'],
+                'slug' => $studio['slug'],
+                'total_barang' => $totalItemStudio,
+                'baik' => $baik,
+                'error' => $error,
+                'rusak' => $rusak,
+                'sudah_diperiksa' => $sudahDiperiksa,
+                'belum_diperiksa' => $belumDiperiksa,
+                'selesai' => $totalItemStudio > 0 && $sudahDiperiksa >= $totalItemStudio,
+            ]);
+
+            $totalBarang += $totalItemStudio;
+            $totalBaik += $baik;
+            $totalError += $error;
+            $totalRusak += $rusak;
+            $totalSudahDiperiksa += $sudahDiperiksa;
+            $totalBelumDiperiksa += $belumDiperiksa;
         }
 
-        $logbooks = $query
-            ->orderByDesc('jam_mulai')
-            ->get();
-
-        $namaStudio = match ($kodeStudio) {
-            'berita' => 'Studio Berita',
-            'penyiaran' => 'Studio Penyiaran',
-            'mcr' => 'Master Control Room',
-            default => 'Dashboard',
-        };
+        $totalStudioSelesai = $ringkasanStudio->where('selesai', true)->count();
+        $totalStudioBelumSelesai = $ringkasanStudio->where('selesai', false)->count();
 
         return view('logbooks.home', compact(
-            'logbooks',
-            'totalLogbook',
-            'studioBerita',
-            'studioPenyiaran',
-            'studioMcr',
-            'kodeStudio',
-            'namaStudio',
-            'hariIni'
+            'hariIni',
+            'ringkasanStudio',
+            'totalBarang',
+            'totalBaik',
+            'totalError',
+            'totalRusak',
+            'totalSudahDiperiksa',
+            'totalBelumDiperiksa',
+            'totalStudioSelesai',
+            'totalStudioBelumSelesai'
         ));
     }
 
@@ -84,6 +121,8 @@ class LogbookController extends Controller
             'penyiaran' => 'Studio Penyiaran',
             'Studio Penyiaran' => 'Studio Penyiaran',
             'mcr' => 'Studio Master Control Room',
+            'master_control_room' => 'Studio Master Control Room',
+            'studio_master_control_room' => 'Studio Master Control Room',
             'Master Control Room' => 'Studio Master Control Room',
             'Studio Master Control Room' => 'Studio Master Control Room',
         ];
@@ -106,6 +145,8 @@ class LogbookController extends Controller
                 'penyiaran' => 'penyiaran',
                 'Studio Penyiaran' => 'penyiaran',
                 'mcr' => 'mcr',
+                'master_control_room' => 'mcr',
+                'studio_master_control_room' => 'mcr',
                 'Master Control Room' => 'mcr',
                 'Studio Master Control Room' => 'mcr',
             ][$studioInput] ?? null;
@@ -156,6 +197,38 @@ class LogbookController extends Controller
             ->orderBy('studio')
             ->orderBy('nama_crew')
             ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | REKAP FREKUENSI PENGISIAN CREW
+        |--------------------------------------------------------------------------
+        | Persentase dihitung dari total seluruh catatan crew sesuai filter
+        | studio dan rentang tanggal yang sedang dipilih.
+        */
+        // Rekap nama orang yang bertugas; nama_crew adalah nama unit kerja.
+        $personelTerisi = $personelUnitKerja->filter(function ($personel) {
+            return trim((string) ($personel->keterangan ?? '')) !== '';
+        });
+
+        $totalPengisianCrew = $personelTerisi->count();
+
+        $rekapCrew = $personelTerisi
+            ->groupBy(function ($personel) {
+                return trim((string) ($personel->keterangan ?? ''));
+            })
+            ->map(function ($dataCrew, $namaCrew) use ($totalPengisianCrew) {
+                $jumlahPengisian = $dataCrew->count();
+
+                return (object) [
+                    'nama_crew' => $namaCrew,
+                    'jumlah_pengisian' => $jumlahPengisian,
+                    'persentase' => $totalPengisianCrew > 0
+                        ? ($jumlahPengisian / $totalPengisianCrew) * 100
+                        : 0,
+                ];
+            })
+            ->sortByDesc('jumlah_pengisian')
+            ->values();
 
         /*
         |--------------------------------------------------------------------------
@@ -349,9 +422,190 @@ class LogbookController extends Controller
             ->where('kondisi', 'Baik')
             ->count();
 
+        $totalKondisiError = $pemeriksaan
+            ->where('kondisi', 'Error')
+            ->count();
+
         $totalKondisiRusak = $pemeriksaan
             ->where('kondisi', 'Rusak')
             ->count();
+
+        // Persentase kondisi barang dibandingkan total seluruh pemeriksaan.
+        $persentaseKondisiBaik = $totalPemeriksaan > 0
+            ? ($totalKondisiBaik / $totalPemeriksaan) * 100
+            : 0;
+
+        $persentaseKondisiError = $totalPemeriksaan > 0
+            ? ($totalKondisiError / $totalPemeriksaan) * 100
+            : 0;
+
+        $persentaseKondisiRusak = $totalPemeriksaan > 0
+            ? ($totalKondisiRusak / $totalPemeriksaan) * 100
+            : 0;
+
+        // Distribusi kondisi per barang berdasarkan semua catatan barang itu.
+        $pemeriksaanPerBarang = $pemeriksaan->groupBy('item_id');
+        $pemeriksaan->each(function ($hasil) use ($pemeriksaanPerBarang) {
+            $rows = $pemeriksaanPerBarang->get($hasil->item_id, collect());
+            $total = $rows->count();
+            $hasil->persentase_baik = $total ? $rows->where('kondisi', 'Baik')->count() / $total * 100 : 0;
+            $hasil->persentase_error = $total ? $rows->where('kondisi', 'Error')->count() / $total * 100 : 0;
+            $hasil->persentase_rusak = $total ? $rows->where('kondisi', 'Rusak')->count() / $total * 100 : 0;
+        });
+
+        // Rekap kehadiran crew berdasarkan jumlah pemeriksaan yang dilakukan.
+        // Persentase kehadiran = jumlah pemeriksaan crew / total seluruh pemeriksaan x 100.
+        $rekapPemeriksaanCrew = $pemeriksaan
+            ->groupBy(fn ($hasil) => $hasil->user_id ?? ('tanpa-user-' . ($hasil->user->name ?? '')))
+            ->map(function ($rows) use ($totalPemeriksaan) {
+                $totalCrew = $rows->count();
+
+                return (object) [
+                    'nama_crew' => $rows->first()->user->name ?? 'Pengguna tidak ditemukan',
+                    'total_pemeriksaan' => $totalCrew,
+                    'persentase_kehadiran' => $totalPemeriksaan > 0
+                        ? ($totalCrew / $totalPemeriksaan) * 100
+                        : 0,
+                ];
+            })
+            ->sortByDesc('total_pemeriksaan')
+            ->values();
+
+        /*
+         |--------------------------------------------------------------------------
+         | REKAP PENGGUNAAN USER: LOGIN + AKTIVITAS APLIKASI
+         |--------------------------------------------------------------------------
+         | Aktivitas lama tetap dapat dihitung dari data logbook dan checklist
+         | yang sudah tersimpan, meskipun riwayat login belum tersedia.
+         */
+        $loginCounts = DB::table('user_login_histories')
+            ->select('user_id', DB::raw('COUNT(*) as jumlah'))
+            ->when($request->filled('tanggal_mulai'), function ($q) use ($request) {
+                $q->whereDate('logged_in_at', '>=', $request->tanggal_mulai);
+            })
+            ->when($request->filled('tanggal_akhir'), function ($q) use ($request) {
+                $q->whereDate('logged_in_at', '<=', $request->tanggal_akhir);
+            })
+            ->groupBy('user_id')
+            ->pluck('jumlah', 'user_id');
+
+        // Aktivitas pembuatan logbook.
+        $logbookActivityQuery = (clone $query)
+            // Hapus pengurutan laporan utama agar query agregasi aman
+            // pada MySQL dengan mode ONLY_FULL_GROUP_BY.
+            ->reorder()
+            ->whereNotNull('user_id');
+
+        $logbookActivityCounts = $logbookActivityQuery
+            ->select('user_id', DB::raw('COUNT(*) as jumlah'))
+            ->groupBy('user_id')
+            ->pluck('jumlah', 'user_id');
+
+        // Aktivitas pemeriksaan barang pada checklist.
+        $checklistActivityQuery = ChecklistPemeriksaan::query()
+            ->whereNotNull('user_id');
+
+        if ($studioBarang) {
+            $checklistActivityQuery->whereHas('item', function ($q) use ($studioBarang) {
+                $q->where('studio', $studioBarang);
+            });
+        }
+
+        if ($request->filled('tanggal_mulai')) {
+            $checklistActivityQuery->whereDate('tanggal_pemeriksaan', '>=', $request->tanggal_mulai);
+        }
+
+        if ($request->filled('tanggal_akhir')) {
+            $checklistActivityQuery->whereDate('tanggal_pemeriksaan', '<=', $request->tanggal_akhir);
+        }
+
+        $checklistActivityCounts = $checklistActivityQuery
+            ->select('user_id', DB::raw('COUNT(*) as jumlah'))
+            ->groupBy('user_id')
+            ->pluck('jumlah', 'user_id');
+
+        // Aktivitas pengisian personel unit kerja.
+        $crewActivityQuery = ChecklistCrewHarian::query()
+            ->whereNotNull('user_id');
+
+        if ($studioBarang) {
+            $crewActivityQuery->where('studio', $studioBarang);
+        }
+
+        if ($request->filled('tanggal_mulai')) {
+            $crewActivityQuery->whereDate('tanggal', '>=', $request->tanggal_mulai);
+        }
+
+        if ($request->filled('tanggal_akhir')) {
+            $crewActivityQuery->whereDate('tanggal', '<=', $request->tanggal_akhir);
+        }
+
+        $crewActivityCounts = $crewActivityQuery
+            ->select('user_id', DB::raw('COUNT(*) as jumlah'))
+            ->groupBy('user_id')
+            ->pluck('jumlah', 'user_id');
+
+        // Aktivitas pengisian keterangan harian / submit checklist.
+        $keteranganActivityQuery = ChecklistKeteranganHarian::query()
+            ->whereNotNull('user_id');
+
+        if ($studioBarang) {
+            $keteranganActivityQuery->where('studio', $studioBarang);
+        }
+
+        if ($request->filled('tanggal_mulai')) {
+            $keteranganActivityQuery->whereDate('tanggal', '>=', $request->tanggal_mulai);
+        }
+
+        if ($request->filled('tanggal_akhir')) {
+            $keteranganActivityQuery->whereDate('tanggal', '<=', $request->tanggal_akhir);
+        }
+
+        $keteranganActivityCounts = $keteranganActivityQuery
+            ->select('user_id', DB::raw('COUNT(*) as jumlah'))
+            ->groupBy('user_id')
+            ->pluck('jumlah', 'user_id');
+
+        // Tampilkan seluruh user, termasuk user yang belum memiliki aktivitas (0%).
+        $rekapPenggunaanUser = DB::table('users')
+            ->select('id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($user) use (
+                $loginCounts,
+                $logbookActivityCounts,
+                $checklistActivityCounts,
+                $crewActivityCounts,
+                $keteranganActivityCounts
+            ) {
+                $userId = $user->id;
+
+                $user->jumlah_login = (int) ($loginCounts[$userId] ?? 0);
+
+                $user->jumlah_aktivitas =
+                    (int) ($logbookActivityCounts[$userId] ?? 0)
+                    + (int) ($checklistActivityCounts[$userId] ?? 0)
+                    + (int) ($crewActivityCounts[$userId] ?? 0)
+                    + (int) ($keteranganActivityCounts[$userId] ?? 0);
+
+                $user->total_penggunaan = $user->jumlah_login + $user->jumlah_aktivitas;
+
+                return $user;
+            });
+
+        $totalLoginUser = (int) $rekapPenggunaanUser->sum('jumlah_login');
+        $totalAktivitasUser = (int) $rekapPenggunaanUser->sum('jumlah_aktivitas');
+        $totalPenggunaanUser = $totalLoginUser + $totalAktivitasUser;
+
+        $rekapPenggunaanUser->each(function ($user) use ($totalPenggunaanUser) {
+            $user->persentase_penggunaan = $totalPenggunaanUser > 0
+                ? ($user->total_penggunaan / $totalPenggunaanUser) * 100
+                : 0;
+        });
+
+        $rekapPenggunaanUser = $rekapPenggunaanUser
+            ->sortByDesc('total_penggunaan')
+            ->values();
 
         return view('reports.index', compact(
             'logbooks',
@@ -362,10 +616,21 @@ class LogbookController extends Controller
             'pemeriksaan',
             'totalPemeriksaan',
             'totalKondisiBaik',
+            'totalKondisiError',
             'totalKondisiRusak',
+            'persentaseKondisiBaik',
+            'persentaseKondisiError',
+            'persentaseKondisiRusak',
+            'rekapPemeriksaanCrew',
             'personelUnitKerja',
+            'rekapCrew',
+            'totalPengisianCrew',
             'laporanPenyelesaian',
-            'laporanKeteranganHarian'
+            'laporanKeteranganHarian',
+            'rekapPenggunaanUser',
+            'totalLoginUser',
+            'totalAktivitasUser',
+            'totalPenggunaanUser'
         ));
     }
 

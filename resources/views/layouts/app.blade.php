@@ -20,62 +20,58 @@
     <aside class="sidebar">
 
         {{-- BRAND --}}
-        <div class="brand">
-            <div class="brand-icon">L</div>
-            <div>
-                <h2>Logbook Studio</h2>
-                <p>Broadcast Management</p>
-            </div>
-        </div>
-
-        {{-- MENU UTAMA --}}
-<div class="menu-label">MENU UTAMA</div>
-
-<nav class="sidebar-menu">
-
-    <a href="{{ url('/logbooks') }}"
-       class="menu-item {{ request()->is('logbooks') || request()->is('logbooks/*') ? 'active' : '' }}">
-        <span>▦</span>
-        Dashboard
-    </a>
-
-    <a href="{{ url('/reports') }}"
-       class="menu-item {{ request()->is('reports') || request()->is('reports/*') ? 'active' : '' }}">
-        <span>▤</span>
-        Laporan
-    </a>
-
-</nav>
-
-{{-- MANAJEMEN --}}
-<div class="sidebar-section">
-
-    <div class="menu-label">MANAJEMEN</div>
-
-    <a href="{{ route('maintenance.index') }}"
-       class="menu-item {{ request()->routeIs('maintenance.*') ? 'active' : '' }}">
-        <span>⚙</span>
-        Pemeliharaan
-    </a>
-
-</div>
-
-{{-- ADMINISTRASI --}}
-@if(auth()->check() && auth()->user()->role === 'admin')
-
-    <div class="sidebar-section">
-
-        <div class="menu-label">ADMINISTRASI</div>
-
-        <a href="{{ route('management.users.index') }}"
-           class="menu-item {{ request()->routeIs('management.users.*') ? 'active' : '' }}">
-            <span>♙</span>
-            Manajemen User
-        </a>
-
+       <!-- Ganti bagian brand/logo sidebar yang lama dengan blok ini. -->
+<div class="brand">
+    <div class="brand-icon">
+        <img
+            src="{{ asset('images/logbook-logo.png') }}"
+            alt="Logo Logbook Studio"
+            width="55"
+            height="55"
+        >
     </div>
 
-@endif
+    <div class="brand-text">
+        <h2>Logbook Studio</h2>
+        <p>Broadcast Management</p>
+    </div>
+</div>
+
+
+        {{-- MENU UTAMA --}}
+        <div class="menu-label">MENU UTAMA</div>
+
+        <nav class="sidebar-menu">
+
+            <a href="{{ url('/logbooks') }}"
+               class="menu-item {{ request()->is('logbooks') || request()->is('logbooks/*') ? 'active' : '' }}">
+                <span>▦</span>
+                Dashboard
+            </a>
+
+            <a href="{{ url('/reports') }}"
+               class="menu-item {{ request()->is('reports') || request()->is('reports/*') ? 'active' : '' }}">
+                <span>▤</span>
+                Laporan
+            </a>
+
+            @if(auth()->check() && auth()->user()->role === 'admin')
+
+                <a href="{{ route('management.users.index') }}"
+                   class="menu-item {{ request()->routeIs('management.users.*') ? 'active' : '' }}">
+                    <span>♙</span>
+                    Manajemen User
+                </a>
+
+                <a href="{{ route('management.crews.index') }}"
+                   class="menu-item {{ request()->routeIs('management.crews.*') ? 'active' : '' }}">
+                    <span>♧</span>
+                    Manajemen Crew
+                </a>
+
+            @endif
+
+        </nav>
 
         {{-- FOOTER SIDEBAR --}}
         <div class="sidebar-bottom">

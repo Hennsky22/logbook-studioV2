@@ -183,19 +183,54 @@
             font-size: 11px;
         }
 
+        .footer-version {
+            margin-left: 8px;
+            color: #d3e9e6;
+        }
+
         /* BAGIAN KANAN */
 
         .form-panel {
+            position: relative;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 45px 10%;
-            background: #ffffff;
+            padding: 42px 9%;
+            background:
+                radial-gradient(circle at 100% 0%, rgba(8, 127, 117, 0.07), transparent 24%),
+                radial-gradient(circle at 100% 100%, rgba(8, 127, 117, 0.06), transparent 22%),
+                #ffffff;
+        }
+
+        .form-panel::before,
+        .form-panel::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(8, 127, 117, 0.035);
+            pointer-events: none;
+        }
+
+        .form-panel::before {
+            width: 230px;
+            height: 230px;
+            top: -130px;
+            right: -100px;
+        }
+
+        .form-panel::after {
+            width: 270px;
+            height: 270px;
+            bottom: -190px;
+            right: -80px;
         }
 
         .login-card {
+            position: relative;
+            z-index: 1;
             width: 100%;
-            max-width: 410px;
+            max-width: 450px;
         }
 
         .mobile-logo {
@@ -359,26 +394,43 @@
             transform: translateY(0);
         }
 
-        .login-note {
+        .login-info {
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin-top: 27px;
-            color: #96a1a8;
-            font-size: 11px;
-            text-align: center;
+            gap: 15px;
+            margin-top: 30px;
+            padding: 17px 18px;
+            border: 1px solid #dcebea;
+            border-radius: 13px;
+            background: linear-gradient(110deg, #f0f8f7, #f7fbfa);
         }
 
-        .login-note::before,
-        .login-note::after {
-            content: "";
-            height: 1px;
-            background: var(--border);
-            flex: 1;
+        .login-info-icon {
+            flex: 0 0 38px;
+            width: 38px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--teal);
+            font-size: 27px;
+        }
+
+        .login-info strong {
+            display: block;
+            margin-bottom: 5px;
+            color: #243746;
+            font-size: 13px;
+        }
+
+        .login-info p {
+            color: #61727b;
+            font-size: 12px;
+            line-height: 1.6;
         }
 
         .login-bottom {
-            margin-top: 42px;
+            margin-top: 22px;
             text-align: center;
             color: #9aa6ad;
             font-size: 11px;
@@ -466,6 +518,11 @@
                 margin-bottom: 28px;
             }
 
+            .login-info {
+                align-items: flex-start;
+                padding: 15px;
+            }
+
             .login-bottom {
                 margin-top: 28px;
             }
@@ -531,7 +588,7 @@
         </div>
 
         <div class="brand-footer">
-            © {{ date('Y') }} Logbook Studio · Sistem Informasi Operasional
+            © {{ date('Y') }} Logbook Studio · Sistem Informasi Operasional <span class="footer-version">| v1.0.0</span>
         </div>
     </section>
 
@@ -619,6 +676,7 @@
                             class="password-toggle"
                             id="togglePassword"
                             aria-label="Tampilkan password"
+                            title="Tampilkan atau sembunyikan password"
                         >
                             Lihat
                         </button>
@@ -637,13 +695,12 @@
                 </button>
             </form>
 
-            <div class="login-note">
-                Akses khusus petugas dan administrator
-            </div>
-
-            <div class="login-bottom">
-                Pastikan Anda menggunakan akun yang terdaftar.<br>
-                Jika mengalami kendala, hubungi administrator.
+            <div class="login-info">
+                <div class="login-info-icon" aria-hidden="true">♧</div>
+                <div>
+                    <strong>Akses khusus petugas dan administrator</strong>
+                    <p>Sistem ini hanya dapat diakses oleh petugas studio dan administrator yang terdaftar.</p>
+                </div>
             </div>
 
         </div>

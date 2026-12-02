@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -9,16 +8,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('role')->default('petugas');
-            $table->string('studio')->nullable();
+        Schema::create('user_login_histories', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->timestamp('logged_in_at')->useCurrent();
+            $table->timestamps();
+
+            $table->index(['user_id', 'logged_in_at']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['role', 'studio']);
-        });
+        Schema::dropIfExists('user_login_histories');
     }
 };

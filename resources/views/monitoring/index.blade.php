@@ -120,10 +120,7 @@ body {
     cursor:pointer;
 }
 .summary {
-    display:grid;
-    grid-template-columns:repeat(5,minmax(0,1fr));
-    gap:11px;
-    margin-bottom:19px;
+    display: none;
 }
 .stat {
     background:var(--surface);

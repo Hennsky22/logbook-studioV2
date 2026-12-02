@@ -1,38 +1,38 @@
-<?php
+    <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+    use Illuminate\Database\Migrations\Migration;
+    use Illuminate\Database\Schema\Blueprint;
+    use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
-    /**
-     * Run the migrations.
-     */
-    
-public function up(): void
-{
-    Schema::create('items', function (Blueprint $table) {
-    $table->id();
-    $table->string('nama_barang');
-    $table->string('serial_number')->nullable();
-    $table->string('merk')->nullable();
-    $table->string('kategori');
-    $table->string('foto')->nullable();
-    $table->unsignedSmallInteger('tahun_produksi')->nullable();
-    $table->unsignedSmallInteger('tahun_masuk');
-    $table->string('status_barang')->default('Tersedia');
-    $table->string('kondisi_barang')->default('Baik');
-    $table->timestamps();
-});
-}
-
-
-    /**
-     * Reverse the migrations.
-     */
-    public function down(): void
+    return new class extends Migration
     {
-        Schema::dropIfExists('items');
+        /**
+         * Run the migrations.
+         */
+        
+    public function up(): void
+    {
+        Schema::create('items', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama_barang');
+        $table->string('serial_number')->nullable();
+        $table->string('merk')->nullable();
+        $table->string('kategori');
+        $table->string('foto')->nullable();
+        $table->unsignedSmallInteger('tahun_produksi')->nullable();
+        $table->unsignedSmallInteger('tahun_masuk');
+        $table->string('status_barang')->default('Tersedia');
+        $table->string('kondisi_barang')->default('Baik');
+        $table->timestamps();
+    });
     }
-};
+
+
+        /**
+         * Reverse the migrations.
+         */
+        public function down(): void
+        {
+            Schema::dropIfExists('items');
+        }
+    };

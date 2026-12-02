@@ -6,6 +6,7 @@ use App\Models\ChecklistPemeriksaan;
 use App\Models\ChecklistKeteranganHarian;
 use App\Models\ChecklistCrewHarian;
 use App\Models\Item;
+use App\Models\StudioCrew;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,73 +21,110 @@ class ChecklistPemeriksaanController extends Controller
         'Studio Penyiaran',
     ];
 
-    private const CREW = [
-        'PD',
-        'TD',
-        'Maintenance',
-        'Master Control',
-        'Recaller 1',
-        'Recaller 2',
-        'Ingest',
-        'Running Text',
-    ];
+    /*
+    |--------------------------------------------------------------------------
+    | HALAMAN CHECKLIST
+    |--------------------------------------------------------------------------
+    */
 
-    /** Menampilkan checklist harian. */
     public function index(Request $request)
     {
         $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'tanggal_crew' => [
+                'nullable',
+                'date_format:Y-m-d',
+            ],
         ]);
 
         $studio = $validated['studio'];
         $tanggal = now('Asia/Jakarta')->toDateString();
+        $tanggalCrew = $validated['tanggal_crew'] ?? $tanggal;
 
+        // Urutkan nama barang secara natural.
         $items = Item::where('studio', $studio)
-            ->orderBy('nama_barang')
-            ->get();
+            ->get()
+            ->sort(function ($a, $b) {
+                return strnatcasecmp($a->nama_barang, $b->nama_barang);
+            })
+            ->values();
 
-        $pemeriksaan = ChecklistPemeriksaan::whereDate('tanggal_pemeriksaan', $tanggal)
+        $pemeriksaan = ChecklistPemeriksaan::whereDate(
+            'tanggal_pemeriksaan',
+            $tanggal
+        )
             ->whereIn('item_id', $items->pluck('id'))
             ->get()
             ->keyBy('item_id');
 
-        $keteranganHarian = ChecklistKeteranganHarian::where('studio', $studio)
+        $keteranganHarian = ChecklistKeteranganHarian::where(
+            'studio',
+            $studio
+        )
             ->whereDate('tanggal', $tanggal)
             ->first();
 
         $crewRecords = ChecklistCrewHarian::where('studio', $studio)
-            ->whereDate('tanggal', $tanggal)
+            ->whereDate('tanggal', $tanggalCrew)
             ->get()
             ->keyBy('nama_crew');
 
+        // Mengambil daftar unit kerja dari pengaturan Admin.
+        $crewList = StudioCrew::where('studio', $studio)
+            ->orderBy('nama_crew')
+            ->pluck('nama_crew')
+            ->all();
+
         return view('dashboard.checklist', compact(
             'tanggal',
+            'tanggalCrew',
             'studio',
             'items',
             'pemeriksaan',
             'keteranganHarian',
-            'crewRecords'
-        ))->with('crewList', self::CREW);
+            'crewRecords',
+            'crewList'
+        ));
     }
 
-    /** Menyimpan kondisi satu barang. */
+    /*
+    |--------------------------------------------------------------------------
+    | MENYIMPAN PEMERIKSAAN SATU BARANG
+    |--------------------------------------------------------------------------
+    */
+
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
             'item_id' => [
                 'required',
                 'integer',
-                Rule::exists('items', 'id')->where('studio', $request->input('studio')),
+                Rule::exists('items', 'id')
+                    ->where('studio', $request->input('studio')),
             ],
-            'kondisi' => ['required', Rule::in(['Baik', 'Error', 'Rusak'])],
-            'catatan' => ['nullable', 'string', 'max:1000'],
+            'kondisi' => [
+                'required',
+                Rule::in(['Baik', 'Error', 'Rusak']),
+            ],
+            'catatan' => [
+                'nullable',
+                'string',
+                'max:1000',
+            ],
         ]);
 
         $tanggal = now('Asia/Jakarta')->toDateString();
-        $studio = $validated['studio'];
 
-        DB::transaction(function () use ($validated, $tanggal, $studio) {
+        DB::transaction(function () use ($validated, $tanggal) {
             ChecklistPemeriksaan::updateOrCreate(
                 [
                     'item_id' => $validated['item_id'],
@@ -99,258 +137,583 @@ class ChecklistPemeriksaanController extends Controller
                 ]
             );
 
-            Item::where('id', $validated['item_id'])
-                ->where('studio', $studio)
-                ->update(['kondisi_barang' => $validated['kondisi']]);
+            Item::whereKey($validated['item_id'])->update([
+                'kondisi_barang' => $validated['kondisi'],
+            ]);
         });
 
         return redirect()
-            ->route('dashboard.checklist', ['studio' => $studio])
+            ->route('dashboard.checklist', [
+                'studio' => $validated['studio'],
+            ])
             ->with('success', 'Pemeriksaan barang berhasil disimpan.');
     }
 
-    /** Menyimpan nama crew per unit kerja. Input akan kosong setelah redirect berhasil. */
+    /*
+    |--------------------------------------------------------------------------
+    | MENYIMPAN PERSONEL UNIT KERJA
+    |--------------------------------------------------------------------------
+    */
+
     public function storeCrew(Request $request)
     {
         $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
-            'crew' => ['required', 'array'],
-            'crew.*' => ['nullable', 'string', 'max:1000'],
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'tanggal_crew' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
+            ],
+            'crew' => [
+                'required',
+                'array',
+            ],
+            'crew.*' => [
+                'nullable',
+                'string',
+                'max:100',
+                'regex:/^[\pL\s.\'-]+$/u',
+            ],
         ]);
 
         $studio = $validated['studio'];
-        $tanggal = now('Asia/Jakarta')->toDateString();
+        $tanggalCrew = $validated['tanggal_crew'];
+        $crewInput = $validated['crew'];
 
-        DB::transaction(function () use ($validated, $studio, $tanggal) {
-            foreach ($validated['crew'] as $namaCrew => $namaPetugas) {
-                if (!in_array($namaCrew, self::CREW, true)) {
-                    abort(422, 'Nama unit kerja tidak valid.');
-                }
-
+        DB::transaction(function () use ($studio, $tanggalCrew, $crewInput) {
+            foreach ($crewInput as $unit => $namaCrew) {
                 ChecklistCrewHarian::updateOrCreate(
                     [
                         'studio' => $studio,
-                        'tanggal' => $tanggal,
-                        'nama_crew' => $namaCrew,
+                        'tanggal' => $tanggalCrew,
+                        'nama_crew' => trim((string) $unit),
                     ],
                     [
                         'user_id' => Auth::id(),
-                        'keterangan' => $namaPetugas,
+                        'keterangan' => trim((string) $namaCrew) !== ''
+                            ? trim((string) $namaCrew)
+                            : null,
                     ]
                 );
             }
         });
 
         return redirect()
-            ->route('dashboard.checklist', ['studio' => $studio])
-            ->with('success', 'Personel Unit Kerja berhasil disimpan.');
+            ->route('dashboard.checklist', [
+                'studio' => $studio,
+                'tanggal_crew' => $tanggalCrew,
+            ])
+            ->with('success', 'Nama crew berhasil disimpan.');
     }
 
-    /** Menyimpan keterangan harian dan foto tanda tangan studio pada tanggal berjalan. */
+    /*
+    |--------------------------------------------------------------------------
+    | MENAMBAHKAN UNIT KERJA DARI HALAMAN CHECKLIST
+    |--------------------------------------------------------------------------
+    */
+
+    public function storeCrewUnit(Request $request)
+    {
+        $request->merge([
+            'nama_crew' => trim((string) $request->input('nama_crew')),
+        ]);
+
+        $validated = $request->validate([
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'tanggal_crew' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
+            ],
+            'nama_crew' => [
+                'required',
+                'string',
+                'max:100',
+                'regex:/^[\pL\s.\'-]+$/u',
+                Rule::unique('studio_crews', 'nama_crew')
+                    ->where(fn ($query) => $query->where(
+                        'studio',
+                        $request->input('studio')
+                    )),
+            ],
+        ], [
+            'nama_crew.required' => 'Nama unit kerja wajib diisi.',
+            'nama_crew.regex' => 'Nama unit kerja hanya boleh berisi huruf, spasi, titik, apostrof, atau tanda hubung.',
+            'nama_crew.unique' => 'Unit kerja tersebut sudah terdaftar pada studio ini.',
+        ]);
+
+        StudioCrew::create([
+            'studio' => $validated['studio'],
+            'nama_crew' => $validated['nama_crew'],
+        ]);
+
+        return redirect()
+            ->route('dashboard.checklist', [
+                'studio' => $validated['studio'],
+                'tanggal_crew' => $validated['tanggal_crew']
+                    ?? now('Asia/Jakarta')->toDateString(),
+            ])
+            ->with('success', 'Unit kerja berhasil ditambahkan.');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MENYIMPAN KETERANGAN HARIAN DAN TANDA TANGAN
+    |--------------------------------------------------------------------------
+    */
+
     public function storeKeterangan(Request $request)
     {
         $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
-            'keterangan' => ['nullable', 'string', 'max:5000'],
-            'foto_tanda_tangan' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'keterangan' => [
+                'nullable',
+                'string',
+                'max:5000',
+            ],
+            'foto_tanda_tangan' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
         ]);
 
-        $studio = $validated['studio'];
         $tanggal = now('Asia/Jakarta')->toDateString();
 
-        $dataLama = ChecklistKeteranganHarian::where('studio', $studio)
+        $old = ChecklistKeteranganHarian::where(
+            'studio',
+            $validated['studio']
+        )
             ->whereDate('tanggal', $tanggal)
             ->first();
 
-        $fotoLama = $dataLama?->foto_tanda_tangan;
-        $fotoBaru = $fotoLama;
+        $foto = $old?->foto_tanda_tangan;
 
         if ($request->hasFile('foto_tanda_tangan')) {
-            $fotoBaru = $request->file('foto_tanda_tangan')->store('tanda-tangan', 'public');
+            $foto = $request->file('foto_tanda_tangan')
+                ->store('tanda-tangan', 'public');
         }
 
         ChecklistKeteranganHarian::updateOrCreate(
             [
-                'studio' => $studio,
+                'studio' => $validated['studio'],
                 'tanggal' => $tanggal,
             ],
             [
                 'user_id' => Auth::id(),
                 'keterangan' => $validated['keterangan'] ?? null,
-                'foto_tanda_tangan' => $fotoBaru,
+                'foto_tanda_tangan' => $foto,
             ]
         );
 
-        if ($fotoLama && $fotoBaru !== $fotoLama) {
-            Storage::disk('public')->delete($fotoLama);
+        if (
+            $old?->foto_tanda_tangan
+            && $foto !== $old->foto_tanda_tangan
+        ) {
+            Storage::disk('public')->delete(
+                $old->foto_tanda_tangan
+            );
         }
 
         return redirect()
-            ->route('dashboard.checklist', ['studio' => $studio])
+            ->route('dashboard.checklist', [
+                'studio' => $validated['studio'],
+            ])
             ->with('success', 'Keterangan dan tanda tangan berhasil disimpan.');
     }
 
-    /** Menampilkan riwayat pemeriksaan barang. */
+    /*
+    |--------------------------------------------------------------------------
+    | MENAMBAHKAN PERALATAN CHECKLIST
+    |--------------------------------------------------------------------------
+    */
+
+    public function storeChecklistItem(Request $request)
+    {
+        $validated = $request->validate([
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'nama_barang' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+        ]);
+
+        Item::create([
+            'studio' => $validated['studio'],
+            'nama_barang' => trim($validated['nama_barang']),
+            'tahun_masuk' => null,
+            'status_barang' => 'Tersedia',
+            'kondisi_barang' => 'Baik',
+        ]);
+
+        return redirect()
+            ->route('dashboard.checklist', [
+                'studio' => $validated['studio'],
+            ])
+            ->with('success', 'Peralatan baru berhasil ditambahkan ke checklist.');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MENGUBAH NAMA PERALATAN CHECKLIST
+    |--------------------------------------------------------------------------
+    */
+
+    public function updateChecklistItem(Request $request, int $item)
+    {
+        $validated = $request->validate([
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'nama_barang' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('items', 'nama_barang')
+                    ->where(
+                        fn ($query) => $query->where(
+                            'studio',
+                            $request->input('studio')
+                        )
+                    )
+                    ->ignore($item),
+            ],
+        ]);
+
+        $barang = Item::where(
+            'studio',
+            $validated['studio']
+        )->findOrFail($item);
+
+        $barang->nama_barang = trim($validated['nama_barang']);
+        $barang->save();
+
+        return redirect()
+            ->route('dashboard.checklist', [
+                'studio' => $validated['studio'],
+            ])
+            ->with('success', 'Nama barang berhasil diperbarui.');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RIWAYAT PEMERIKSAAN
+    |--------------------------------------------------------------------------
+    */
+
     public function history(Request $request)
     {
         $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
-            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+            'studio' => [
+                'required',
+                'string',
+                Rule::in(self::STUDIOS),
+            ],
+            'tanggal' => [
+                'nullable',
+                'date_format:Y-m-d',
+            ],
         ]);
 
-        $studio = $validated['studio'];
-        $tanggal = $validated['tanggal'] ?? null;
-
         $query = ChecklistPemeriksaan::with(['item', 'user'])
-            ->whereHas('item', function ($query) use ($studio) {
-                $query->where('studio', $studio);
-            })
+            ->whereHas(
+                'item',
+                fn ($q) => $q->where(
+                    'studio',
+                    $validated['studio']
+                )
+            )
             ->orderByDesc('tanggal_pemeriksaan')
             ->orderBy('item_id');
 
-        if ($tanggal) {
-            $query->whereDate('tanggal_pemeriksaan', $tanggal);
+        if (!empty($validated['tanggal'])) {
+            $query->whereDate(
+                'tanggal_pemeriksaan',
+                $validated['tanggal']
+            );
         }
 
         $riwayat = $query->paginate(15)->withQueryString();
 
-        return view('dashboard.history', compact('riwayat', 'tanggal', 'studio'));
+        $tanggal = $validated['tanggal'] ?? null;
+        $studio = $validated['studio'];
+
+        return view('dashboard.history', compact(
+            'riwayat',
+            'tanggal',
+            'studio'
+        ));
     }
 
-    /** Menyimpan personel, seluruh kondisi peralatan, keterangan, dan foto sekaligus. */
-    public function storeAll(Request $request)
-    {
-        $validated = $request->validate([
-            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
-            'crew' => ['required', 'array'],
-            'crew.*' => ['nullable', 'string', 'max:1000'],
-            'pemeriksaan' => ['nullable', 'array'],
-            'pemeriksaan.*' => ['array'],
-            'pemeriksaan.*.kondisi' => ['nullable', Rule::in(['Baik', 'Error', 'Rusak'])],
-            'pemeriksaan.*.catatan' => ['nullable', 'string', 'max:1000'],
-            'keterangan' => ['nullable', 'string', 'max:5000'],
-            'foto_tanda_tangan' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+    /*
+    |--------------------------------------------------------------------------
+    | MENYIMPAN SEMUA CHECKLIST DAN PERSONEL
+    |--------------------------------------------------------------------------
+    */
 
-        $studio = $validated['studio'];
-        $tanggal = now('Asia/Jakarta')->toDateString();
-        $daftarPemeriksaan = $validated['pemeriksaan'] ?? [];
+    
+public function storeAll(Request $request)
+{
+    $validated = $request->validate([
+        'studio' => [
+            'required',
+            'string',
+            Rule::in(self::STUDIOS),
+        ],
 
-        // Pastikan semua ID peralatan berasal dari studio yang sedang dibuka.
-        $itemIds = array_map('intval', array_keys($daftarPemeriksaan));
-        $itemIdsValid = Item::where('studio', $studio)
-            ->whereIn('id', $itemIds)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        // Validasi tanggal personel
+        'tanggal_crew' => [
+            'required',
+            'date_format:Y-m-d',
+            'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
+        ],
 
-        if (count($itemIdsValid) !== count(array_unique($itemIds))) {
-            return back()
-                ->withErrors(['pemeriksaan' => 'Ada data peralatan yang tidak sesuai dengan studio ini.'])
-                ->withInput();
-        }
+        // Validasi data personel
+        'crew' => [
+            'required',
+            'array',
+        ],
+        'crew.*' => [
+            'nullable',
+            'string',
+            'max:100',
+            'regex:/^[\pL\s.\'-]+$/u',
+        ],
 
-        $dataLama = ChecklistKeteranganHarian::where('studio', $studio)
-            ->whereDate('tanggal', $tanggal)
-            ->first();
+        // Validasi pemeriksaan barang
+        'pemeriksaan' => [
+            'required',
+            'array',
+        ],
+        'pemeriksaan.*.kondisi' => [
+            'required',
+            Rule::in(['Baik', 'Error', 'Rusak']),
+        ],
+        'pemeriksaan.*.catatan' => [
+            'nullable',
+            'string',
+            'max:1000',
+        ],
 
-        $fotoLama = $dataLama?->foto_tanda_tangan;
-        $fotoBaru = $fotoLama;
+        // Validasi keterangan dan tanda tangan
+        'keterangan' => [
+            'nullable',
+            'string',
+            'max:5000',
+        ],
+        'foto_tanda_tangan' => [
+            'nullable',
+            'image',
+            'mimes:jpg,jpeg,png,webp',
+            'max:2048',
+        ],
+    ], [
+        'pemeriksaan.*.kondisi.required' =>
+            'Semua kondisi barang wajib dipilih sebelum menyimpan.',
+    ]);
 
-        if ($request->hasFile('foto_tanda_tangan')) {
-            $fotoBaru = $request->file('foto_tanda_tangan')->store('tanda-tangan', 'public');
-        }
+    $studio = $validated['studio'];
+    $today = now('Asia/Jakarta')->toDateString();
+    $tanggalCrew = $validated['tanggal_crew'];
+    $checks = $validated['pemeriksaan'];
+    $crewData = $validated['crew'];
 
-        try {
-            DB::transaction(function () use (
-                $validated,
-                $studio,
-                $tanggal,
-                $fotoBaru,
-                $daftarPemeriksaan
-            ) {
-                foreach ($validated['crew'] as $namaUnit => $namaCrew) {
-                    if (!in_array($namaUnit, self::CREW, true)) {
-                        abort(422, 'Nama unit kerja tidak valid.');
-                    }
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDASI BARANG SESUAI STUDIO
+    |--------------------------------------------------------------------------
+    */
 
-                    ChecklistCrewHarian::updateOrCreate(
-                        [
-                            'studio' => $studio,
-                            'tanggal' => $tanggal,
-                            'nama_crew' => $namaUnit,
-                        ],
-                        [
-                            'user_id' => Auth::id(),
-                            'keterangan' => $namaCrew,
-                        ]
-                    );
-                }
+    $ids = array_map('intval', array_keys($checks));
 
-                foreach ($daftarPemeriksaan as $itemId => $data) {
-                    $itemId = (int) $itemId;
-                    $kondisiBaru = $data['kondisi'] ?? null;
-                    $catatanBaru = $data['catatan'] ?? null;
+    $validIds = Item::where('studio', $studio)
+        ->whereIn('id', $ids)
+        ->pluck('id')
+        ->map(fn ($id) => (int) $id)
+        ->all();
 
-                    $recordLama = ChecklistPemeriksaan::where('item_id', $itemId)
-                        ->whereDate('tanggal_pemeriksaan', $tanggal)
-                        ->first();
+    if (count($validIds) !== count($ids)) {
+        return back()
+            ->withErrors([
+                'pemeriksaan' => 'Ada barang yang tidak sesuai dengan studio ini.',
+            ])
+            ->withInput();
+    }
 
-                    // Baris tanpa kondisi baru tidak membuat record kosong.
-                    // Jika sudah pernah diperiksa hari ini, catatannya tetap bisa diperbarui.
-                    if (!$kondisiBaru && !$recordLama) {
-                        continue;
-                    }
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDASI UNIT KERJA SESUAI STUDIO
+    |--------------------------------------------------------------------------
+    */
 
-                    $kondisiSimpan = $kondisiBaru ?: $recordLama->kondisi;
+    $crewList = StudioCrew::where('studio', $studio)
+        ->orderBy('nama_crew')
+        ->pluck('nama_crew')
+        ->all();
 
-                    ChecklistPemeriksaan::updateOrCreate(
-                        [
-                            'item_id' => $itemId,
-                            'tanggal_pemeriksaan' => $tanggal,
-                        ],
-                        [
-                            'user_id' => Auth::id(),
-                            'kondisi' => $kondisiSimpan,
-                            'catatan' => $catatanBaru,
-                        ]
-                    );
+    $inputUnits = array_keys($crewData);
+    $invalidUnits = array_diff($inputUnits, $crewList);
 
-                    if ($kondisiBaru) {
-                        Item::where('id', $itemId)
-                            ->where('studio', $studio)
-                            ->update(['kondisi_barang' => $kondisiBaru]);
-                    }
-                }
+    if (!empty($invalidUnits)) {
+        return back()
+            ->withErrors([
+                'crew' => 'Terdapat unit kerja yang tidak terdaftar pada studio ini.',
+            ])
+            ->withInput();
+    }
 
-                ChecklistKeteranganHarian::updateOrCreate(
+    /*
+    |--------------------------------------------------------------------------
+    | FOTO TANDA TANGAN
+    |--------------------------------------------------------------------------
+    */
+
+    $old = ChecklistKeteranganHarian::where('studio', $studio)
+        ->whereDate('tanggal', $today)
+        ->first();
+
+    $oldPhoto = $old?->foto_tanda_tangan;
+    $photo = $oldPhoto;
+
+    if ($request->hasFile('foto_tanda_tangan')) {
+        $photo = $request->file('foto_tanda_tangan')
+            ->store('tanda-tangan', 'public');
+    }
+
+    try {
+        DB::transaction(function () use (
+            $validated,
+            $studio,
+            $today,
+            $tanggalCrew,
+            $checks,
+            $crewData,
+            $crewList,
+            $photo
+        ) {
+
+            /*
+            |--------------------------------------------------------------------------
+            | SIMPAN PEMERIKSAAN BARANG
+            |--------------------------------------------------------------------------
+            */
+
+            foreach ($checks as $id => $data) {
+                ChecklistPemeriksaan::updateOrCreate(
                     [
-                        'studio' => $studio,
-                        'tanggal' => $tanggal,
+                        'item_id' => (int) $id,
+                        'tanggal_pemeriksaan' => $today,
                     ],
                     [
                         'user_id' => Auth::id(),
-                        'keterangan' => $validated['keterangan'] ?? null,
-                        'foto_tanda_tangan' => $fotoBaru,
-                        'waktu_submit' => now('Asia/Jakarta'),
+                        'kondisi' => $data['kondisi'],
+                        'catatan' => $data['catatan'] ?? null,
                     ]
                 );
-            });
-        } catch (\Throwable $exception) {
-            // Jika penyimpanan gagal setelah foto diunggah, jangan biarkan file yatim.
-            if ($fotoBaru && $fotoBaru !== $fotoLama) {
-                Storage::disk('public')->delete($fotoBaru);
+
+                Item::where('id', (int) $id)
+                    ->where('studio', $studio)
+                    ->update([
+                        'kondisi_barang' => $data['kondisi'],
+                    ]);
             }
 
-            throw $exception;
+            /*
+            |--------------------------------------------------------------------------
+            | SIMPAN PERSONEL UNIT KERJA
+            |--------------------------------------------------------------------------
+            */
+
+            foreach ($crewList as $unit) {
+                ChecklistCrewHarian::updateOrCreate(
+                    [
+                        'studio' => $studio,
+                        'tanggal' => $tanggalCrew,
+                        'nama_crew' => $unit,
+                    ],
+                    [
+                        'user_id' => Auth::id(),
+                        'keterangan' => trim(
+                            $crewData[$unit] ?? ''
+                        ) ?: null,
+                    ]
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | SIMPAN KETERANGAN DAN TANDA TANGAN
+            |--------------------------------------------------------------------------
+            */
+
+            ChecklistKeteranganHarian::updateOrCreate(
+                [
+                    'studio' => $studio,
+                    'tanggal' => $today,
+                ],
+                [
+                    'user_id' => Auth::id(),
+                    'keterangan' => $validated['keterangan'] ?? null,
+                    'foto_tanda_tangan' => $photo,
+                    'waktu_submit' => now('Asia/Jakarta'),
+                ]
+            );
+        });
+
+    } catch (\Throwable $e) {
+
+        if ($photo && $photo !== $oldPhoto) {
+            Storage::disk('public')->delete($photo);
         }
 
-        if ($fotoLama && $fotoBaru !== $fotoLama) {
-            Storage::disk('public')->delete($fotoLama);
-        }
-
-        return redirect()
-            ->route('dashboard.checklist', ['studio' => $studio])
-            ->with('success', 'Seluruh pemeriksaan berhasil disimpan.');
+        throw $e;
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HAPUS FOTO LAMA JIKA DIGANTI
+    |--------------------------------------------------------------------------
+    */
+
+    if ($oldPhoto && $photo !== $oldPhoto) {
+        Storage::disk('public')->delete($oldPhoto);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | KEMBALI KE HALAMAN CHECKLIST
+    |--------------------------------------------------------------------------
+    */
+
+    return redirect()
+        ->route('dashboard.checklist', [
+            'studio' => $studio,
+            'tanggal_crew' => $tanggalCrew,
+        ])
+        ->with(
+            'success',
+            'Checklist pemeriksaan, personel unit kerja, dan keterangan berhasil disimpan.'
+        );
+    }
+
 }

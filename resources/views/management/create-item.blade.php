@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Tambah Barang - ' . $namaStudio)
@@ -7,7 +6,7 @@
 
 <div class="page-header">
     <h2>Tambah Barang — {{ $namaStudio }}</h2>
-    <p>Lengkapi identitas dan kondisi barang inventaris studio.</p>
+    <p>Lengkapi identitas barang inventaris studio.</p>
 </div>
 
 <div class="form-card">
@@ -23,131 +22,35 @@
         </div>
     @endif
 
-    <form action="{{ route('items.store') }}"
-          method="POST"
-          enctype="multipart/form-data">
-
+    <form action="{{ route('items.store') }}" method="POST">
         @csrf
 
         <input type="hidden" name="studio" value="{{ $studio }}">
 
         <div class="form-grid">
-
-            {{-- NAMA BARANG --}}
             <div class="form-group">
-                <label for="nama_barang">
-                    Nama Barang <span>*</span>
-                </label>
-
+                <label for="nama_barang">Nama Barang <span>*</span></label>
                 <input
                     type="text"
                     id="nama_barang"
                     name="nama_barang"
                     value="{{ old('nama_barang') }}"
                     required
+                    maxlength="255"
+                    placeholder="Masukkan nama barang"
                 >
             </div>
-
-            {{-- KATEGORI BARANG --}}
-            <div class="form-group">
-                <label for="kategori">
-                    Kategori Barang <span>*</span>
-                </label>
-
-                <input
-                    type="text"
-                    id="kategori"
-                    name="kategori"
-                    value="{{ old('kategori') }}"
-                    required
-                    placeholder="Contoh: Elektronik"
-                >
-            </div>
-
-            {{-- STATUS BARANG --}}
-            <div class="form-group">
-                <label for="status_barang">
-                    Status Barang <span>*</span>
-                </label>
-
-                <select id="status_barang" name="status_barang" required>
-                    <option value="">Pilih status</option>
-
-                    <option value="Tersedia"
-                        @selected(old('status_barang') === 'Tersedia')>
-                        Tersedia
-                    </option>
-
-                    <option value="Dipinjam"
-                        @selected(old('status_barang') === 'Dipinjam')>
-                        Dipinjam
-                    </option>
-
-                    <option value="Dalam Pemeliharaan"
-                        @selected(old('status_barang') === 'Dalam Pemeliharaan')>
-                        Dalam Pemeliharaan
-                    </option>
-                </select>
-            </div>
-
-            {{-- KONDISI BARANG --}}
-            <div class="form-group">
-                <label for="kondisi_barang">
-                    Kondisi Barang <span>*</span>
-                </label>
-
-                <select id="kondisi_barang" name="kondisi_barang" required>
-                    <option value="">Pilih kondisi</option>
-
-                    <option value="Baik"
-                        @selected(old('kondisi_barang') === 'Baik')>
-                        Baik
-                    </option>
-
-                    <option value="Perlu Perbaikan"
-                        @selected(old('kondisi_barang') === 'Perlu Perbaikan')>
-                        Perlu Perbaikan
-                    </option>
-
-                    <option value="Rusak"
-                        @selected(old('kondisi_barang') === 'Rusak')>
-                        Rusak
-                    </option>
-                </select>
-            </div>
-
-            {{-- FOTO BARANG --}}
-            <div class="form-group form-group-full">
-                <label for="foto">Foto Barang</label>
-
-                <input
-                    type="file"
-                    id="foto"
-                    name="foto"
-                    accept=".jpg,.jpeg,.png,.webp"
-                >
-
-                <small>
-                    Format JPG, JPEG, PNG, atau WEBP. Maksimal 2 MB.
-                </small>
-            </div>
-
         </div>
 
-        {{-- TOMBOL --}}
         <div class="form-actions">
-
-            <a href="{{ route('items.index', ['studio' => $namaStudio]) }}"
-               class="btn btn-outline">
+            <a href="{{ route('items.index', ['studio' => $namaStudio]) }}" class="btn btn-outline">
                 Batal
             </a>
 
             <button type="submit" class="btn maintenance-add-btn">
                 Simpan Barang
             </button>
-
         </div>
-
     </form>
 
 </div>
@@ -164,7 +67,7 @@
 
     .form-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
         gap: 22px;
     }
 
@@ -173,10 +76,6 @@
         flex-direction: column;
         gap: 8px;
         min-width: 0;
-    }
-
-    .form-group-full {
-        grid-column: 1 / -1;
     }
 
     .form-group label {
@@ -189,8 +88,7 @@
         color: #dc3545;
     }
 
-    .form-group input,
-    .form-group select {
+    .form-group input {
         width: 100%;
         box-sizing: border-box;
         min-height: 44px;
@@ -202,16 +100,10 @@
         font: inherit;
     }
 
-    .form-group input:focus,
-    .form-group select:focus {
+    .form-group input:focus {
         outline: none;
         border-color: #07877d;
         box-shadow: 0 0 0 3px rgba(7, 135, 125, 0.12);
-    }
-
-    .form-group small {
-        color: #718096;
-        font-size: 12px;
     }
 
     .form-actions {
@@ -264,10 +156,6 @@
 
         .form-grid {
             grid-template-columns: 1fr;
-        }
-
-        .form-group-full {
-            grid-column: auto;
         }
     }
 </style>

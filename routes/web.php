@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,23 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\ChecklistPemeriksaanController;
 use App\Http\Controllers\MonitoringPublikController;
+use App\Http\Controllers\StudioCrewController;
+
+/*
+|--------------------------------------------------------------------------
+| Fungsi Pengalihan Berdasarkan Role
+|--------------------------------------------------------------------------
+*/
+
+$redirectByRole = function () {
+    if (!Auth::check()) {
+        return redirect('/login');
+    }
+
+    return Auth::user()->role === 'kepala_studio'
+        ? redirect('/dashboard')
+        : redirect('/logbooks');
+};
 
 /*
 |--------------------------------------------------------------------------
@@ -18,10 +36,8 @@ use App\Http\Controllers\MonitoringPublikController;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
-    return Auth::check()
-        ? redirect('/logbooks')
-        : redirect('/login');
+Route::get('/', function () use ($redirectByRole) {
+    return $redirectByRole();
 });
 
 /*
@@ -30,13 +46,20 @@ Route::get('/', function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])
-        ->name('login');
+// Halaman login
+Route::get('/login', function () use ($redirectByRole) {
+    if (Auth::check()) {
+        return $redirectByRole();
+    }
 
-    Route::post('/login', [AuthController::class, 'login']);
-});
+    return app(AuthController::class)->showLogin();
+})->name('login');
 
+// Proses login
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('guest');
+
+// Logout
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
@@ -49,7 +72,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 Route::middleware(['auth', 'role:admin,kepala_studio'])->group(function () {
 
-    // Dashboard dan laporan
+    // Logbook dan laporan
     Route::get('/logbooks', [LogbookController::class, 'index'])
         ->name('logbooks.index');
 
@@ -164,8 +187,6 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 |--------------------------------------------------------------------------
 | Manajemen User
 |--------------------------------------------------------------------------
-| Hanya Admin
-|--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'role:admin'])
@@ -194,17 +215,60 @@ Route::middleware(['auth', 'role:admin'])
 
 /*
 |--------------------------------------------------------------------------
+| Manajemen Crew
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('manajemen-crew')
+    ->name('management.crews.')
+    ->controller(StudioCrewController::class)
+    ->group(function () {
+
+        Route::get('/', 'index')->name('index');
+
+        Route::post('/', 'store')->name('store');
+
+        Route::put('/{crew}', 'update')->name('update');
+
+        Route::delete('/{crew}', 'destroy')->name('destroy');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | Dashboard Kepala Studio
 |--------------------------------------------------------------------------
 */
 
-Route::get('/dashboard', [UserDashboardController::class, 'index'])
-    ->middleware(['auth', 'role:kepala_studio'])
-    ->name('dashboard.user');
+// Dashboard
+Route::get('/dashboard', function () {
+    if (!Auth::check()) {
+        return redirect('/login');
+    }
 
-Route::get('/dashboard/inventaris', [UserDashboardController::class, 'inventory'])
-    ->middleware(['auth', 'role:kepala_studio'])
-    ->name('dashboard.inventory');
+    if (Auth::user()->role !== 'kepala_studio') {
+        return redirect('/logbooks');
+    }
+
+    return app(UserDashboardController::class)->index(
+        request()
+    );
+})->middleware('auth')->name('dashboard.user');
+
+// Inventaris kepala studio
+Route::get('/dashboard/inventaris', function () {
+    if (!Auth::check()) {
+        return redirect('/login');
+    }
+
+    if (Auth::user()->role !== 'kepala_studio') {
+        return redirect('/logbooks');
+    }
+
+    return app(UserDashboardController::class)->inventory(
+        request()
+    );
+})->middleware('auth')->name('dashboard.inventory');
 
 /*
 |--------------------------------------------------------------------------
@@ -217,7 +281,7 @@ Route::middleware(['auth', 'role:kepala_studio'])
     ->name('dashboard.')
     ->group(function () {
 
-        // Monitoring laporan harian khusus kepala studio
+        // Monitoring laporan harian
         Route::get('/monitoring', [
             UserDashboardController::class,
             'monitoring'
@@ -228,6 +292,19 @@ Route::middleware(['auth', 'role:kepala_studio'])
             ChecklistPemeriksaanController::class,
             'index'
         ])->name('checklist');
+
+        // Tambah peralatan checklist
+        Route::post('/checklist/items', [
+            ChecklistPemeriksaanController::class,
+            'storeChecklistItem'
+        ])->name('checklist.items.store');
+
+        // Edit nama peralatan checklist
+        Route::put('/checklist/items/{item}', [
+            ChecklistPemeriksaanController::class,
+            'updateChecklistItem'
+        ])->whereNumber('item')
+          ->name('checklist.items.update');
 
         // Simpan seluruh pemeriksaan
         Route::post('/checklist/simpan-semua', [
@@ -246,6 +323,12 @@ Route::middleware(['auth', 'role:kepala_studio'])
             ChecklistPemeriksaanController::class,
             'storeCrew'
         ])->name('checklist.crew');
+
+        // Tambah unit kerja dari halaman checklist
+        Route::post('/checklist/unit-kerja', [
+            ChecklistPemeriksaanController::class,
+            'storeCrewUnit'
+        ])->name('checklist.crew-units.store');
 
         // Simpan keterangan
         Route::post('/checklist/keterangan', [
@@ -275,7 +358,7 @@ Route::get('/riwayat', [
 
 /*
 |--------------------------------------------------------------------------
-| MONITORING PUBLIK TANPA LOGIN
+| Monitoring Publik Tanpa Login
 |--------------------------------------------------------------------------
 */
 
@@ -285,13 +368,13 @@ Route::get('/monitoring', [
     'index'
 ])->name('monitoring.public');
 
-// Data monitoring untuk pembaruan otomatis
+// Data monitoring
 Route::get('/monitoring/data', [
     MonitoringPublikController::class,
     'data'
 ])->name('monitoring.public.data');
 
-// Data detail studio untuk pembaruan otomatis
+// Data detail studio
 Route::get('/monitoring/{studio}/data', [
     MonitoringPublikController::class,
     'detailData'
@@ -303,7 +386,7 @@ Route::get('/monitoring/{studio}/data', [
     ])
     ->name('monitoring.public.detail.data');
 
-// Halaman detail masing-masing studio
+// Halaman detail studio
 Route::get('/monitoring/{studio}', [
     MonitoringPublikController::class,
     'detail'

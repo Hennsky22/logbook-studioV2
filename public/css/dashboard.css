@@ -1,360 +1,573 @@
+/* =====================================================
+   LOGBOOK STUDIO - ADMIN DASHBOARD
+   ===================================================== */
 
-/* ==========================================
-   LOGBOOK STUDIO - DASHBOARD
-   ========================================== */
-
-/* Area utama dashboard */
-.studio-dashboard,
-.studio-dashboard * {
+.admin-dashboard,
+.admin-dashboard * {
     box-sizing: border-box;
 }
 
-.studio-dashboard {
-    display: block;
+.admin-dashboard {
+    --dash-primary: #087f78;
+    --dash-primary-dark: #075f5b;
+    --dash-text: #17324b;
+    --dash-muted: #71849a;
+    --dash-line: #e5edf0;
     width: 100%;
-    max-width: 100%;
+    color: var(--dash-text);
+}
+
+/* Heading */
+.admin-dashboard .dashboard-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 0 0 20px;
+}
+
+.admin-dashboard .dashboard-heading h1 {
+    margin: 0 0 6px;
+    color: var(--dash-text);
+    font-size: clamp(25px, 3vw, 32px);
+    font-weight: 800;
+    letter-spacing: -.7px;
+}
+
+.admin-dashboard .dashboard-heading p {
     margin: 0;
-    padding: 0;
-    color: #193b57;
-    font-family: inherit;
-}
-
-/* Judul dashboard */
-.studio-dashboard .studio-dashboard-heading {
-    display: block;
-    margin: 0 0 28px;
-    padding: 0;
-}
-
-.studio-dashboard .studio-dashboard-heading h1 {
-    margin: 0 0 8px;
-    padding: 0;
-    color: #193b57;
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.3;
-}
-
-.studio-dashboard .studio-dashboard-heading p {
-    margin: 0;
-    padding: 0;
-    color: #71869c;
+    color: var(--dash-muted);
     font-size: 14px;
-    font-weight: 400;
-    line-height: 1.7;
 }
 
-/* Susunan tiga kartu */
-.studio-dashboard .studio-selection {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 22px;
-    width: 100%;
-    margin: 0;
-    padding: 0;
+.admin-dashboard .dashboard-date {
+    flex: 0 0 auto;
+    padding: 9px 13px;
+    border: 1px solid var(--dash-line);
+    border-radius: 12px;
+    background: #fff;
+    color: #526a7e;
+    font-size: 12px;
+    font-weight: 700;
 }
 
-/* Kartu studio */
-.studio-dashboard a.studio-card {
+/* Welcome banner */
+.admin-dashboard .welcome-banner {
     position: relative;
     display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 440px;
-    margin: 0;
-    padding: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 126px;
     overflow: hidden;
-
-    color: #193b57;
-    background: #ffffff;
-    border: 1px solid #e2ebf1;
+    isolation: isolate;
+    margin: 0 0 18px;
+    padding: 24px 30px;
     border-radius: 18px;
-    box-shadow: 0 5px 18px rgba(28, 57, 79, 0.04);
-
-    text-decoration: none !important;
-    font-family: inherit;
-
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease,
-        border-color 0.2s ease;
+    background:
+        linear-gradient(90deg, rgba(5, 91, 86, .97) 0%, rgba(5, 119, 109, .91) 54%, rgba(5, 119, 109, .45) 100%),
+        url("../images/studios/penyiaran.jpeg") center 42% / cover no-repeat,
+        linear-gradient(112deg, #075f5b, #0aa394);
+    color: #fff;
+    box-shadow: 0 9px 22px rgba(5, 105, 98, .13);
 }
 
-/* Mencegah warna ungu dan underline dari link global */
-.studio-dashboard a.studio-card:link,
-.studio-dashboard a.studio-card:visited,
-.studio-dashboard a.studio-card:hover,
-.studio-dashboard a.studio-card:active {
-    color: #193b57;
-    text-decoration: none !important;
-}
-
-.studio-dashboard a.studio-card:hover {
-    transform: translateY(-4px);
-    border-color: #8ed4c9;
-    box-shadow: 0 12px 28px rgba(28, 57, 79, 0.10);
-}
-
-.studio-dashboard a.studio-card:focus-visible {
-    outline: 3px solid #07877d;
-    outline-offset: 3px;
-}
-
-/* Area foto */
-.studio-dashboard .studio-card-image {
-    position: relative;
-    display: block;
-    flex: 0 0 210px;
-    width: 100%;
-    height: 210px;
-    min-height: 210px;
-    max-height: 210px;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background: linear-gradient(135deg, #dff4ef, #edf3f7);
-}
-
-/* Placeholder ketika foto belum tersedia */
-.studio-dashboard .studio-image-placeholder {
+.admin-dashboard .welcome-banner::after {
+    content: "";
     position: absolute;
-    inset: 0;
-    z-index: 1;
+    z-index: -1;
+    width: 300px;
+    height: 300px;
+    right: 70px;
+    top: -170px;
+    border: 1px solid rgba(255,255,255,.13);
+    border-radius: 50%;
+    box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.025);
+}
 
+.admin-dashboard .welcome-copy {
+    position: relative;
+    z-index: 1;
+}
+
+.admin-dashboard .welcome-copy .eyebrow {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: #baf4e9;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.admin-dashboard .welcome-copy h2 {
+    margin: 0 0 7px;
+    color: #fff;
+    font-size: clamp(19px, 2.5vw, 25px);
+    font-weight: 800;
+}
+
+.admin-dashboard .welcome-copy p {
+    max-width: 610px;
+    margin: 0;
+    color: rgba(255,255,255,.9);
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.admin-dashboard .welcome-brand {
+    position: relative;
+    z-index: 1;
     display: flex;
+    flex: 0 0 82px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 16px;
-
-    color: #07877d;
-    background: linear-gradient(135deg, #dff4ef, #edf3f7);
+    width: 82px;
+    height: 72px;
+    border: 1px solid rgba(255,255,255,.27);
+    border-radius: 16px;
+    background: rgba(255,255,255,.13);
+    color: #fff;
     text-align: center;
 }
 
-/* Paksa ukuran SVG agar tidak membesar */
-.studio-dashboard .studio-card-image .studio-image-placeholder svg {
-    position: static !important;
-    display: block !important;
-
-    width: 48px !important;
-    height: 48px !important;
-    min-width: 48px !important;
-    min-height: 48px !important;
-    max-width: 48px !important;
-    max-height: 48px !important;
-
-    flex: 0 0 48px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-
-    color: #07877d;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
+.admin-dashboard .welcome-brand span {
+    font-size: 27px;
+    font-weight: 900;
+    letter-spacing: -1.5px;
 }
 
-.studio-dashboard .studio-image-placeholder span {
-    display: block;
-    margin: 0;
-    padding: 0;
-    color: #456b66;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-    text-align: center;
-}
-
-/* Foto asli, jika sudah dimasukkan */
-.studio-dashboard .studio-card-image img {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    max-width: none;
-    max-height: none;
-
-    margin: 0;
-    padding: 0;
-
-    object-fit: cover;
-    object-position: center;
-    border: 0;
-    border-radius: 0;
-
-    transition: transform 0.35s ease;
-}
-
-.studio-dashboard a.studio-card:hover .studio-card-image img {
-    transform: scale(1.04);
-}
-
-/* Isi kartu */
-.studio-dashboard .studio-card-content {
-    display: block;
-    flex: 0 0 auto;
-    margin: 0;
-    padding: 24px 24px 8px;
-}
-
-.studio-dashboard .studio-card-number {
-    display: block;
-    margin: 0 0 12px;
-    padding: 0;
-
-    color: #07877d;
-    font-size: 11px;
+.admin-dashboard .welcome-brand small {
+    font-size: 6px;
     font-weight: 700;
-    line-height: 1.5;
-    letter-spacing: 1.5px;
+    letter-spacing: 1px;
 }
 
-.studio-dashboard .studio-card-content h2 {
-    display: block;
-    margin: 0 0 12px;
-    padding: 0;
-
-    color: #193b57;
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
+/* Statistics */
+.admin-dashboard .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+    margin-bottom: 20px;
 }
 
-.studio-dashboard .studio-card-content p {
-    display: block;
-    margin: 0;
-    padding: 0;
-
-    color: #71869c;
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.8;
-}
-
-/* Bagian bawah kartu */
-.studio-dashboard .studio-card-footer {
+.admin-dashboard .stat-card {
     display: flex;
-    flex: 0 0 auto;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    min-height: 94px;
+    padding: 16px;
+    border: 1px solid var(--dash-line);
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(26, 55, 75, .035);
+}
+
+.admin-dashboard .stat-icon {
+    display: grid;
+    width: 45px;
+    height: 45px;
+    flex: 0 0 45px;
+    place-items: center;
+    border-radius: 14px;
+}
+
+.admin-dashboard .stat-icon svg {
+    width: 23px;
+    height: 23px;
+}
+
+.admin-dashboard .stat-card.total .stat-icon {
+    background: #e5f5f3;
+    color: #087f78;
+}
+
+.admin-dashboard .stat-card.good .stat-icon {
+    background: #e6f7ef;
+    color: #159568;
+}
+
+.admin-dashboard .stat-card.error .stat-icon {
+    background: #fff5df;
+    color: #d28b16;
+}
+
+.admin-dashboard .stat-card.damaged .stat-icon {
+    background: #ffeded;
+    color: #d84b4b;
+}
+
+.admin-dashboard .stat-label {
+    margin-bottom: 4px;
+    color: #64788b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.admin-dashboard .stat-value {
+    color: var(--dash-text);
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.admin-dashboard .stat-note {
+    margin-top: 4px;
+    color: #8797a6;
+    font-size: 10px;
+}
+
+/* Main sections */
+.admin-dashboard .section-panel {
+    margin-bottom: 19px;
+    padding: 19px;
+    border: 1px solid var(--dash-line);
+    border-radius: 17px;
+    background: #fff;
+    box-shadow: 0 4px 15px rgba(26, 55, 75, .035);
+}
+
+.admin-dashboard .section-heading {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    margin-bottom: 15px;
+}
 
-    margin: auto 0 0;
-    padding: 24px;
+.admin-dashboard .section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    color: var(--dash-text);
+    font-size: 16px;
+    font-weight: 800;
+}
 
-    color: #07877d;
-    font-size: 14px;
-    font-weight: 600;
+.admin-dashboard .section-title svg {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    color: var(--dash-primary);
+}
+
+.admin-dashboard .section-subtitle {
+    margin: 4px 0 0 28px;
+    color: var(--dash-muted);
+    font-size: 11px;
+}
+
+.admin-dashboard .section-kicker {
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: #e7f6f3;
+    color: var(--dash-primary);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .7px;
+}
+
+/* Studio cards */
+.admin-dashboard .studio-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-dashboard .studio-summary-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #e4ecef;
+    border-radius: 15px;
+    background: #fff;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.admin-dashboard .studio-summary-card:hover {
+    transform: translateY(-3px);
+    border-color: #b8e3dc;
+    box-shadow: 0 9px 20px rgba(22, 91, 86, .09);
+}
+
+.admin-dashboard .studio-photo {
+    position: relative;
+    height: 132px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #d9eeeb, #9fcac5);
+}
+
+.admin-dashboard .studio-photo img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transition: transform .3s ease;
+}
+
+.admin-dashboard .studio-summary-card:hover .studio-photo img {
+    transform: scale(1.035);
+}
+
+.admin-dashboard .studio-photo-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: rgba(7, 95, 91, .65);
+    font-size: 10px;
+    opacity: 0;
+}
+
+.admin-dashboard .studio-photo-fallback svg {
+    width: 42px;
+    height: 42px;
+}
+
+.admin-dashboard .studio-photo.photo-missing .studio-photo-fallback {
+    opacity: 1;
+}
+
+.admin-dashboard .studio-code {
+    position: absolute;
+    z-index: 2;
+    left: 12px;
+    bottom: 9px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: #087f78;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .8px;
+    box-shadow: 0 3px 8px rgba(0,0,0,.15);
+}
+
+.admin-dashboard .studio-card-body {
+    padding: 13px 14px 14px;
+}
+
+.admin-dashboard .studio-card-body h3 {
+    margin: 0 0 11px;
+    color: var(--dash-text);
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.admin-dashboard .studio-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #edf1f2;
+}
+
+.admin-dashboard .studio-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #64788b;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.admin-dashboard .studio-count strong {
+    font-size: 11px;
+}
+
+.admin-dashboard .studio-count.good { color: #159568; }
+.admin-dashboard .studio-count.error { color: #d28b16; }
+.admin-dashboard .studio-count.damaged { color: #d84b4b; }
+.admin-dashboard .studio-count.total { color: #50677c; }
+
+.admin-dashboard .studio-card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 11px;
+}
+
+.admin-dashboard .studio-progress-text {
+    color: #7b8d9b;
+    font-size: 10px;
+}
+
+.admin-dashboard .studio-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #e4f5f2;
+    color: #087f78 !important;
+    font-size: 11px;
+    font-weight: 800;
+    text-decoration: none !important;
+    transition: background .15s ease;
+}
+
+.admin-dashboard .studio-open:hover {
+    background: #ccece6;
+    color: #075f5b !important;
+}
+
+/* Checklist status */
+.admin-dashboard .checklist-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 270px);
+    align-items: center;
+    gap: 18px;
+}
+
+.admin-dashboard .checklist-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.admin-dashboard .checklist-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    border: 1px solid var(--dash-line);
+    border-radius: 11px;
+    background: #fbfdfd;
+}
+
+.admin-dashboard .checklist-chip strong {
+    color: var(--dash-text);
+    font-size: 17px;
+}
+
+.admin-dashboard .checklist-chip span:not(.dot) {
+    color: #71849a;
+    font-size: 11px;
+}
+
+.admin-dashboard .checklist-chip .dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: #159568;
+}
+
+.admin-dashboard .checklist-chip.pending .dot {
+    background: #e1a12a;
+}
+
+.admin-dashboard .checklist-note {
+    max-width: 270px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    background: #f0f8f7;
+    color: #52736f;
+    font-size: 11px;
     line-height: 1.5;
 }
 
-.studio-dashboard .studio-card-footer > span:first-child {
-    color: #07877d;
-    text-decoration: none !important;
+.admin-dashboard .empty-studio {
+    padding: 22px;
+    border: 1px dashed #d9e5e8;
+    border-radius: 12px;
+    color: #8293a0;
+    text-align: center;
+    font-size: 13px;
 }
 
-/* Tombol panah */
-.studio-dashboard .studio-card-arrow {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 38px;
-
-    width: 38px;
-    height: 38px;
-    margin: 0;
-    padding: 0;
-
-    color: #07877d;
-    background: #e1f5f1;
-    border-radius: 50%;
-
-    font-size: 22px;
-    line-height: 1;
-    text-decoration: none !important;
-
-    transition:
-        transform 0.2s ease,
-        background 0.2s ease;
-}
-
-.studio-dashboard a.studio-card:hover .studio-card-arrow {
-    transform: translateX(4px);
-    background: #c9eee7;
-}
-
-/* Tablet dan laptop kecil */
-@media (max-width: 1050px) {
-    .studio-dashboard .studio-selection {
-        gap: 14px;
+/* Responsive */
+@media (max-width: 1100px) {
+    .admin-dashboard .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .studio-dashboard a.studio-card {
-        min-height: 410px;
-    }
-
-    .studio-dashboard .studio-card-image {
-        flex-basis: 175px;
-        height: 175px;
-        min-height: 175px;
-        max-height: 175px;
-    }
-
-    .studio-dashboard .studio-card-content {
-        padding: 20px 18px 8px;
-    }
-
-    .studio-dashboard .studio-card-content h2 {
-        font-size: 19px;
-    }
-
-    .studio-dashboard .studio-card-footer {
-        padding: 20px 18px;
+    .admin-dashboard .studio-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-/* HP */
-@media (max-width: 760px) {
-    .studio-dashboard .studio-dashboard-heading h1 {
-        font-size: 25px;
+@media (max-width: 700px) {
+    .admin-dashboard .dashboard-heading {
+        align-items: flex-start;
+        flex-direction: column;
     }
 
-    .studio-dashboard .studio-selection {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
-    }
-
-    .studio-dashboard a.studio-card {
+    .admin-dashboard .welcome-banner {
         min-height: 0;
+        padding: 20px;
     }
 
-    .studio-dashboard .studio-card-image {
-        flex-basis: 220px;
-        height: 220px;
-        min-height: 220px;
-        max-height: 220px;
+    .admin-dashboard .welcome-brand {
+        width: 62px;
+        height: 58px;
+        flex-basis: 62px;
     }
 
-    .studio-dashboard .studio-card-content {
-        padding: 22px 22px 8px;
+    .admin-dashboard .welcome-brand span {
+        font-size: 22px;
     }
 
-    .studio-dashboard .studio-card-content h2 {
-        font-size: 21px;
+    .admin-dashboard .stats-grid {
+        gap: 9px;
     }
 
-    .studio-dashboard .studio-card-footer {
-        padding: 20px 22px;
+    .admin-dashboard .stat-card {
+        min-height: 82px;
+        gap: 9px;
+        padding: 11px;
+    }
+
+    .admin-dashboard .stat-icon {
+        width: 37px;
+        height: 37px;
+        flex-basis: 37px;
+    }
+
+    .admin-dashboard .stat-value {
+        font-size: 23px;
+    }
+
+    .admin-dashboard .studio-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-dashboard .checklist-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-dashboard .checklist-note {
+        max-width: none;
+    }
+
+    .admin-dashboard .section-panel {
+        padding: 14px;
+    }
+}
+
+@media (max-width: 390px) {
+    .admin-dashboard .stats-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .admin-dashboard .stat-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-dashboard .studio-card-bottom {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }

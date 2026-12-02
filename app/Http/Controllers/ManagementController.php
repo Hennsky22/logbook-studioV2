@@ -10,335 +10,175 @@ use Illuminate\Validation\Rule;
 
 class ManagementController extends Controller
 {
-    /**
-     * Nilai studio yang disimpan di database.
-     */
     private const STUDIO_MAP = [
         'Master Control Room' => 'Studio Master Control Room',
         'Studio Master Control Room' => 'Studio Master Control Room',
         'Studio Berita' => 'Studio Berita',
         'Studio Penyiaran' => 'Studio Penyiaran',
+        // Nama tampilan baru, tetap diarahkan ke nama studio lama di database.
+        'Studio 9' => 'Studio Penyiaran',
     ];
 
-    /**
-     * Menentukan studio yang sedang dibuka.
-     */
     private function resolveStudio(?string $studio): string
     {
-        return self::STUDIO_MAP[$studio ?? 'Master Control Room']
-            ?? self::STUDIO_MAP['Master Control Room'];
+        return self::STUDIO_MAP[$studio ?? 'Master Control Room'] ?? self::STUDIO_MAP['Master Control Room'];
     }
 
-    /**
-     * Nama studio untuk ditampilkan di halaman.
-     */
     private function studioLabel(string $studio): string
     {
-        return $studio === 'Studio Master Control Room'
-            ? 'Master Control Room'
-            : $studio;
+        return match ($studio) {
+            'Studio Master Control Room' => 'Master Control Room',
+            'Studio Penyiaran' => 'Studio 9',
+            default => $studio,
+        };
     }
 
-    /**
-     * Mengembalikan pengguna ke halaman inventaris studio terkait.
-     */
     private function studioRedirect(string $studio)
     {
-        return redirect()->route('items.index', [
-            'studio' => $this->studioLabel($studio),
-        ]);
+        return redirect()->route('items.index', ['studio' => $this->studioLabel($studio)]);
     }
 
-    /**
-     * Halaman pemeliharaan.
-     */
     public function index()
     {
-        $pemeliharaans = Pemeliharaan::with('item')
-            ->latest()
-            ->get();
-
+        $pemeliharaans = Pemeliharaan::with('item')->latest()->get();
         return view('management.maintenance', compact('pemeliharaans'));
     }
 
-    /**
-     * Halaman peminjaman.
-     */
     public function loans()
     {
         return view('management.loans');
     }
 
-    /**
-     * Halaman pemeliharaan.
-     */
     public function maintenance()
     {
         return view('management.maintenance');
     }
 
-    /**
-     * Menampilkan inventaris sesuai studio yang dipilih.
-     */
     public function items(Request $request)
     {
         $studio = $this->resolveStudio($request->query('studio'));
         $namaStudio = $this->studioLabel($studio);
-
         $query = Item::where('studio', $studio);
 
         if ($request->filled('search')) {
             $search = $request->input('search');
-
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_barang', 'like', "%{$search}%")
-                    ->orWhere('merk', 'like', "%{$search}%")
-                    ->orWhere('serial_number', 'like', "%{$search}%");
-            });
+            $query->where(fn ($q) => $q->where('nama_barang', 'like', "%{$search}%")
+                ->orWhere('merk', 'like', "%{$search}%")
+                ->orWhere('serial_number', 'like', "%{$search}%"));
         }
 
         $items = $query->latest()->get();
-
         $totalBarang = Item::where('studio', $studio)->count();
-
-        $kondisiBaik = Item::where('studio', $studio)
-            ->where('kondisi_barang', 'Baik')
-            ->count();
-
-        $perluPerbaikan = Item::where('studio', $studio)
-            ->where('kondisi_barang', 'Perlu Perbaikan')
-            ->count();
-
+        $kondisiBaik = Item::where('studio', $studio)->where('kondisi_barang', 'Baik')->count();
+        $perluPerbaikan = Item::where('studio', $studio)->where('kondisi_barang', 'Perlu Perbaikan')->count();
         $judulStudio = 'Inventaris ' . $namaStudio;
 
         return view('management.items', compact(
-            'items',
-            'totalBarang',
-            'kondisiBaik',
-            'perluPerbaikan',
-            'judulStudio',
-            'namaStudio',
-            'studio'
+            'items', 'totalBarang', 'kondisiBaik', 'perluPerbaikan',
+            'judulStudio', 'namaStudio', 'studio'
         ));
     }
 
-    /**
-     * Form tambah barang.
-     */
     public function createItem(Request $request)
     {
         $studio = $this->resolveStudio($request->query('studio'));
         $namaStudio = $this->studioLabel($studio);
 
-        return view('management.create-item', compact(
-            'studio',
-            'namaStudio'
-        ));
+        return view('management.create-item', compact('studio', 'namaStudio'));
     }
 
-    
-/**
- * Menyimpan barang baru ke studio yang dipilih.
- */
-public function storeItem(Request $request)
-{
-    $validated = $request->validate([
-        'studio' => [
-            'required',
-            Rule::in([
+    /** Menyimpan barang baru dari form Admin tanpa kategori. */
+    public function storeItem(Request $request)
+    {
+        $validated = $request->validate([
+            'studio' => ['required', Rule::in([
                 'Studio Master Control Room',
                 'Studio Berita',
                 'Studio Penyiaran',
-            ]),
-        ],
+            ])],
+            'nama_barang' => ['required', 'string', 'max:255'],
+        ]);
 
-        'nama_barang' => ['required', 'string', 'max:255'],
+        $studio = $validated['studio'];
 
-        'kategori' => ['required', 'string', 'max:255'],
+        Item::create([
+            'studio' => $studio,
+            'nama_barang' => trim($validated['nama_barang']),
+            'serial_number' => null,
+            'merk' => null,
+            'foto' => null,
+            'tahun_produksi' => null,
+            'tahun_masuk' => null,
+            'status_barang' => 'Tersedia',
+            'kondisi_barang' => 'Baik',
+        ]);
 
-        'foto' => [
-            'nullable',
-            'image',
-            'mimes:jpg,jpeg,png,webp',
-            'max:2048',
-        ],
-
-        'status_barang' => [
-            'required',
-            Rule::in(['Tersedia', 'Dipinjam', 'Dalam Pemeliharaan']),
-        ],
-
-        'kondisi_barang' => [
-            'required',
-            Rule::in(['Baik', 'Perlu Perbaikan', 'Rusak']),
-        ],
-    ]);
-
-    // Field lama tidak lagi digunakan pada form.
-    $validated['serial_number'] = null;
-    $validated['merk'] = null;
-    $validated['tahun_produksi'] = null;
-    $validated['tahun_masuk'] = null;
-
-    // Upload foto barang jika tersedia.
-    if ($request->hasFile('foto')) {
-        $validated['foto'] = $request->file('foto')
-            ->store('barang', 'public');
+        return $this->studioRedirect($studio)->with('success', 'Barang berhasil ditambahkan.');
     }
 
-    $studio = $validated['studio'];
-
-    Item::create($validated);
-
-    return $this->studioRedirect($studio)
-        ->with('success', 'Barang berhasil ditambahkan.');
-}
-
-
-    /**
-     * Form edit barang.
-     */
     public function editItem(Request $request, Item $item)
     {
-        $studio = $this->resolveStudio(
-            $request->query('studio', $item->studio)
-        );
-
+        $studio = $this->resolveStudio($request->query('studio', $item->studio));
         abort_unless($item->studio === $studio, 404);
-
         $namaStudio = $this->studioLabel($studio);
 
-        return view('management.edit-item', compact(
-            'item',
-            'studio',
-            'namaStudio'
-        ));
+        return view('management.edit-item', compact('item', 'studio', 'namaStudio'));
     }
 
-    /**
-     * Memperbarui data barang tanpa mengubah studio asalnya.
-     */
-    
-public function updateItem(Request $request, Item $item)
-{
-    $studio = $this->resolveStudio(
-        $request->input(
-            'studio',
-            $request->query('studio', $item->studio)
-        )
-    );
-
-    abort_unless($item->studio === $studio, 404);
-
-    $validated = $request->validate([
-        'nama_barang' => ['required', 'string', 'max:255'],
-        'merk' => ['nullable', 'string', 'max:255'],
-        'kategori' => ['required', 'string', 'max:255'],
-
-        'foto' => [
-            'nullable',
-            'image',
-            'mimes:jpg,jpeg,png,webp',
-            'max:2048'
-        ],
-
-        'status_barang' => [
-            'required',
-            Rule::in(['Tersedia', 'Dipinjam', 'Dalam Pemeliharaan']),
-        ],
-
-        'kondisi_barang' => [
-            'required',
-            Rule::in(['Baik', 'Perlu Perbaikan', 'Rusak']),
-        ],
-    ]);
-
-    // Pertahankan data lama yang tidak lagi ditampilkan di form.
-    unset(
-        $validated['serial_number'],
-        $validated['tahun_produksi'],
-        $validated['tahun_masuk']
-    );
-
-    if ($request->hasFile('foto')) {
-        if ($item->foto) {
-            Storage::disk('public')->delete($item->foto);
-        }
-
-        $validated['foto'] = $request->file('foto')
-            ->store('barang', 'public');
-    }
-
-    // Studio barang tetap mengikuti data awal.
-    $item->update($validated);
-
-    return $this->studioRedirect($studio)
-        ->with('success', 'Data barang berhasil diperbarui.');
-}
-
-
-    /**
-     * Menghapus barang.
-     */
-    
-/**
- * Menghapus barang dengan pemeriksaan riwayat pemeliharaan.
- */
-public function destroyItem(Request $request, Item $item)
-{
-    $studio = $this->resolveStudio(
-        $request->input(
-            'studio',
-            $request->query('studio', $item->studio)
-        )
-    );
-
-    abort_unless($item->studio === $studio, 404);
-
-    // Cek apakah barang masih memiliki riwayat pemeliharaan.
-    $memilikiRiwayat = Pemeliharaan::where('item_id', $item->id)
-        ->exists();
-
-    if ($memilikiRiwayat) {
-        return $this->studioRedirect($studio)
-            ->with(
-                'error',
-                'Barang tidak dapat dihapus karena masih memiliki riwayat pemeliharaan. Silakan pertahankan data barang agar riwayat tetap tersimpan.'
-            );
-    }
-
-    // Hapus data barang terlebih dahulu.
-    $fotoBarang = $item->foto;
-
-    $item->delete();
-
-    // Hapus foto hanya jika data barang berhasil dihapus.
-    if ($fotoBarang) {
-        Storage::disk('public')->delete($fotoBarang);
-    }
-
-    return $this->studioRedirect($studio)
-        ->with('success', 'Barang berhasil dihapus.');
-}
-
-
-    /**
-     * Menampilkan foto barang.
-     */
-    public function showItemPhoto(Request $request, Item $item)
+    public function updateItem(Request $request, Item $item)
     {
-        $studio = $this->resolveStudio(
-            $request->query('studio', $item->studio)
-        );
-
+        $studio = $this->resolveStudio($request->input('studio', $request->query('studio', $item->studio)));
         abort_unless($item->studio === $studio, 404);
 
-        if (
-            !$item->foto ||
-            !Storage::disk('public')->exists($item->foto)
-        ) {
-            return $this->studioRedirect($studio)
-                ->with('error', 'Foto barang tidak ditemukan.');
+        $validated = $request->validate([
+            'nama_barang' => ['required', 'string', 'max:255'],
+            'merk' => ['nullable', 'string', 'max:255'],
+            'kategori' => ['required', 'string', 'max:255'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'status_barang' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Dalam Pemeliharaan'])],
+            'kondisi_barang' => ['required', Rule::in(['Baik', 'Perlu Perbaikan', 'Rusak'])],
+        ]);
+
+        unset($validated['serial_number'], $validated['tahun_produksi'], $validated['tahun_masuk']);
+
+        if ($request->hasFile('foto')) {
+            if ($item->foto) {
+                Storage::disk('public')->delete($item->foto);
+            }
+            $validated['foto'] = $request->file('foto')->store('barang', 'public');
+        }
+
+        $item->update($validated);
+
+        return $this->studioRedirect($studio)->with('success', 'Data barang berhasil diperbarui.');
+    }
+
+    public function destroyItem(Request $request, Item $item)
+    {
+        $studio = $this->resolveStudio($request->input('studio', $request->query('studio', $item->studio)));
+        abort_unless($item->studio === $studio, 404);
+
+        if (Pemeliharaan::where('item_id', $item->id)->exists()) {
+            return $this->studioRedirect($studio)->with('error', 'Barang tidak dapat dihapus karena masih memiliki riwayat pemeliharaan. Silakan pertahankan data barang agar riwayat tetap tersimpan.');
+        }
+
+        $foto = $item->foto;
+        $item->delete();
+
+        if ($foto) {
+            Storage::disk('public')->delete($foto);
+        }
+
+        return $this->studioRedirect($studio)->with('success', 'Barang berhasil dihapus.');
+    }
+
+    public function showItemPhoto(Request $request, Item $item)
+    {
+        $studio = $this->resolveStudio($request->query('studio', $item->studio));
+        abort_unless($item->studio === $studio, 404);
+
+        if (!$item->foto || !Storage::disk('public')->exists($item->foto)) {
+            return $this->studioRedirect($studio)->with('error', 'Foto barang tidak ditemukan.');
         }
 
         return view('management.item-photo', compact('item'));
