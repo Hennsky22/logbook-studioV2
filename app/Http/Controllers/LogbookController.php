@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\ChecklistPemeriksaan;
 use App\Models\ChecklistKeteranganHarian;
 use App\Models\ChecklistCrewHarian;
+use App\Models\CrewPengganti;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -195,6 +196,34 @@ class LogbookController extends Controller
         $personelUnitKerja = $crewQuery
             ->orderByDesc('tanggal')
             ->orderBy('studio')
+            ->orderBy('nama_crew')
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | LAPORAN CREW PENGGANTI
+        |--------------------------------------------------------------------------
+        | Data diambil dari tabel crew_penggantis dan mengikuti filter laporan.
+        */
+
+        $crewPenggantiQuery = CrewPengganti::query();
+
+        if ($studioBarang) {
+            $crewPenggantiQuery->where('studio', $studioBarang);
+        }
+
+        if ($request->filled('tanggal_mulai')) {
+            $crewPenggantiQuery->whereDate('tanggal', '>=', $request->tanggal_mulai);
+        }
+
+        if ($request->filled('tanggal_akhir')) {
+            $crewPenggantiQuery->whereDate('tanggal', '<=', $request->tanggal_akhir);
+        }
+
+        $laporanCrewPengganti = $crewPenggantiQuery
+            ->orderByDesc('tanggal')
+            ->orderBy('studio')
+            ->orderBy('unit_kerja')
             ->orderBy('nama_crew')
             ->get();
 
@@ -623,6 +652,7 @@ class LogbookController extends Controller
             'persentaseKondisiRusak',
             'rekapPemeriksaanCrew',
             'personelUnitKerja',
+            'laporanCrewPengganti',
             'rekapCrew',
             'totalPengisianCrew',
             'laporanPenyelesaian',

@@ -7,6 +7,7 @@ use App\Models\ChecklistKeteranganHarian;
 use App\Models\ChecklistCrewHarian;
 use App\Models\Item;
 use App\Models\StudioCrew;
+use App\Models\CrewPengganti;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,13 @@ class ChecklistPemeriksaanController extends Controller
             ->pluck('nama_crew')
             ->all();
 
+        // Crew pengganti ditampilkan khusus untuk studio dan tanggal hari ini.
+        // Data tanggal sebelumnya tetap tersimpan untuk kebutuhan laporan admin.
+        $crewPengganti = CrewPengganti::where('studio', $studio)
+            ->whereDate('tanggal', $tanggal)
+            ->orderBy('id')
+            ->get();
+
         return view('dashboard.checklist', compact(
             'tanggal',
             'tanggalCrew',
@@ -87,7 +95,8 @@ class ChecklistPemeriksaanController extends Controller
             'pemeriksaan',
             'keteranganHarian',
             'crewRecords',
-            'crewList'
+            'crewList',
+            'crewPengganti'
         ));
     }
 
@@ -714,6 +723,73 @@ public function storeAll(Request $request)
             'success',
             'Checklist pemeriksaan, personel unit kerja, dan keterangan berhasil disimpan.'
         );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CREW PENGGANTI
+    |--------------------------------------------------------------------------
+    */
+
+    public function storeCrewPengganti(Request $request)
+    {
+        $request->merge([
+            'unit_kerja' => trim((string) $request->input('unit_kerja')),
+            'nama_crew' => trim((string) $request->input('nama_crew')),
+        ]);
+
+        $validated = $request->validate([
+            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
+            'unit_kerja' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\s.\'-]*$/u'],
+            'nama_crew' => ['required', 'string', 'max:100', 'regex:/^[\pL\s.\'-]+$/u'],
+        ]);
+
+        CrewPengganti::create([
+            'studio' => $validated['studio'],
+            'tanggal' => now('Asia/Jakarta')->toDateString(),
+            'unit_kerja' => $validated['unit_kerja'] ?? '',
+            'nama_crew' => $validated['nama_crew'],
+            'crew_pengganti' => $validated['nama_crew'],
+        ]);
+
+        return redirect()
+            ->route('dashboard.checklist', ['studio' => $validated['studio']])
+            ->with('success', 'Crew pengganti berhasil ditambahkan.');
+    }
+
+    public function updateCrewPengganti(Request $request, int $id)
+    {
+        $request->merge([
+            'unit_kerja' => trim((string) $request->input('unit_kerja')),
+            'nama_crew' => trim((string) $request->input('nama_crew')),
+        ]);
+
+        $validated = $request->validate([
+            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
+            'unit_kerja' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\s.\'-]*$/u'],
+            'nama_crew' => ['required', 'string', 'max:100', 'regex:/^[\pL\s.\'-]+$/u'],
+        ]);
+
+        $crew = CrewPengganti::where('studio', $validated['studio'])
+            ->findOrFail($id);
+
+        // Data historis tidak dapat diubah dari halaman checklist harian.
+        if ($crew->tanggal !== now('Asia/Jakarta')->toDateString()) {
+            return redirect()
+                ->route('dashboard.checklist', ['studio' => $validated['studio']])
+                ->with('error', 'Data crew pengganti tanggal sebelumnya tidak dapat diedit.');
+        }
+
+        $crew->update([
+            'unit_kerja' => $validated['unit_kerja'] ?? '',
+            'nama_crew' => $validated['nama_crew'],
+            'crew_pengganti' => $validated['nama_crew'],
+        ]);
+
+        return redirect()
+            ->route('dashboard.checklist', ['studio' => $validated['studio']])
+            ->with('success', 'Data crew pengganti berhasil diperbarui.');
     }
 
 }

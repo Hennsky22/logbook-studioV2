@@ -18,7 +18,7 @@
 
 
 
-    <title>Checklist Pemeriksaan | Logbook Studio</title>
+    <title>Laporan Kegiatan | Logbook Studio</title>
 
 
 
@@ -1011,6 +1011,19 @@
         }
 
 
+
+        /* KOLOM KIRI: PERSONEL DAN CREW PENGGANTI */
+        .left-content {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+
+        .left-content > .checklist-card {
+            width: 100%;
+            min-width: 0;
+        }
 
         /* BAGIAN KANAN */
 
@@ -2914,9 +2927,18 @@
 
 .crew-table { table-layout:fixed; }
 
-.crew-table th:nth-child(2), .crew-table td:nth-child(2) { width:38%; }
-
-.crew-table th:nth-child(3), .crew-table td:nth-child(3) { width:48%; }
+/* Tabel Crew Pengganti: empat kolom proporsional, tanpa memaksa scroll horizontal. */
+.replacement-table { width:100%; table-layout:fixed; }
+.replacement-table th:nth-child(1), .replacement-table td:nth-child(1) { width:9%; }
+.replacement-table th:nth-child(2), .replacement-table td:nth-child(2) { width:23%; }
+.replacement-table th:nth-child(3), .replacement-table td:nth-child(3) { width:43%; }
+.replacement-table th:nth-child(4), .replacement-table td:nth-child(4) { width:25%; }
+.replacement-table td { overflow-wrap:anywhere; }
+.replacement-table .crew-edit-details { margin-top:7px; }
+.replacement-table .crew-edit-details summary { color:#197b58; cursor:pointer; font-size:12px; font-weight:700; }
+.replacement-table .crew-edit-fields { display:grid; gap:7px; margin-top:8px; }
+.replacement-table .crew-edit-fields input { width:100%; min-width:0; }
+.replacement-table .crew-edit-fields button { width:100%; white-space:normal; padding:8px 10px; }
 
 .add-equipment-card {
 
@@ -3409,7 +3431,7 @@
 
         .add-crew-unit-form {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
             gap: 8px;
             align-items: center;
         }
@@ -3447,6 +3469,39 @@
             }
         }
 
+        /* Layout dua kolom: personel + crew pengganti di kiri, data/peralatan di kanan */
+        .checklist-layout {
+            display: grid !important;
+            grid-template-columns: minmax(330px, .82fr) minmax(0, 1.55fr) !important;
+            gap: 18px !important;
+            align-items: start !important;
+        }
+
+        .left-content {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 16px !important;
+            min-width: 0 !important;
+        }
+
+        .left-content > .checklist-card {
+            width: 100% !important;
+            margin-top: 0 !important;
+        }
+
+        .right-content {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 16px !important;
+            min-width: 0 !important;
+        }
+
+        @media (max-width: 760px) {
+            .checklist-layout {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
 </style>
 
 
@@ -3475,7 +3530,7 @@
 
 
 
-            <h2>Checklist Pemeriksaan</h2>
+            <h2>Laporan Kegiatan</h2>
 
 
 
@@ -3710,6 +3765,18 @@
     <input type="hidden" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}">
 </form>
 
+<form id="addCrewPenggantiForm" method="POST" action="{{ route('dashboard.checklist.replacements.store') }}">
+    @csrf
+    <input type="hidden" name="studio" value="{{ $studio }}">
+</form>
+@foreach($crewPengganti as $pengganti)
+    <form id="editCrewPengganti{{ $pengganti->id }}" method="POST" action="{{ route('dashboard.checklist.replacements.update', $pengganti->id) }}">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="studio" value="{{ $studio }}">
+    </form>
+@endforeach
+
 <form id="checklistMainForm" action="{{ route('dashboard.checklist.all') }}"
 
 
@@ -3734,7 +3801,9 @@
 
 
 
-                        {{-- PERSONEL UNIT KERJA --}}
+                        <div class="left-content">
+
+            {{-- PERSONEL UNIT KERJA --}}
 
 
 
@@ -3858,29 +3927,65 @@
 
                 <p style="font-size:12px;color:#89948f;margin:0 0 12px;">Pilih tanggal lain untuk melihat atau mengubah personel pada tanggal tersebut. Hanya satu tabel tanggal yang ditampilkan.</p>
 
-{{-- TOMBOL KEMBALI DI BAWAH TOMBOL SIMPAN --}}
-
-
-
-                <a href="{{ url('/dashboard') }}" class="btn-back">
-
-
-
-                    <span>←</span>
-
-
-
-                    Kembali ke Dashboard
-
-
-
-                </a>
-
-
+                <div style="display:flex;justify-content:flex-start;margin:18px 0 4px;">
+                    <a href="{{ url('/dashboard') }}" class="btn-back"><span>←</span> Kembali ke Dashboard</a>
+                </div>
 
             </section>
 
+            {{-- CREW PENGGANTI --}}
+            <section class="checklist-card">
+                <div class="card-heading">
+                    <h3>Crew Pengganti</h3>
+                    <p>Daftar crew pengganti khusus {{ $studio }}. Data yang tampil hanya data hari ini.</p>
+                </div>
 
+                <div class="add-crew-unit-form" style="margin-bottom:16px;">
+                    <input form="addCrewPenggantiForm" type="text" name="unit_kerja" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" placeholder="Unit kerja">
+                    <input form="addCrewPenggantiForm" type="text" name="nama_crew" class="form-control" maxlength="100" required pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" placeholder="Nama crew pengganti">
+                    <button form="addCrewPenggantiForm" type="submit" class="btn-add-crew-unit">+ Tambah Crew</button>
+                </div>
+
+                <div style="width:100%;min-width:0;">
+                    <table class="crew-table replacement-table">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Unit Kerja</th>
+                                <th>Nama Crew Pengganti</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($crewPengganti as $index => $pengganti)
+                            <tr>
+                                <td>{{ $index + 1 }}</td>
+                                <td>{{ $pengganti->unit_kerja ?: '-' }}</td>
+                                <td>{{ $pengganti->crew_pengganti }}</td>
+                                <td>
+                                    <details class="crew-edit-details">
+                                        <summary>Edit data</summary>
+                                        <div class="crew-edit-fields">
+                                            <label>Unit Kerja
+                                                <input form="editCrewPengganti{{ $pengganti->id }}" type="text" name="unit_kerja" value="{{ $pengganti->unit_kerja }}" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+">
+                                            </label>
+                                            <label>Nama Crew Pengganti
+                                                <input form="editCrewPengganti{{ $pengganti->id }}" type="text" name="nama_crew" value="{{ $pengganti->crew_pengganti }}" class="form-control" maxlength="100" required pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+">
+                                            </label>
+                                            <button type="submit" form="editCrewPengganti{{ $pengganti->id }}" class="btn-add-crew-unit">Simpan</button>
+                                        </div>
+                                    </details>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" style="text-align:center;color:#89948f;">Belum ada crew pengganti hari ini.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            </div> {{-- /.left-content --}}
 
             {{-- BAGIAN KANAN --}}
 
@@ -4813,11 +4918,7 @@
 
 </form>
 
-
-
 </div>
-
-
 
 <script>
 

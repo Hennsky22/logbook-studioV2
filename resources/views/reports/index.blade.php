@@ -1285,7 +1285,7 @@
             /* Cetak hanya laporan pemeriksaan barang utama */
 
 
-            .report-print-area > .report-section:not(.report-summary):not(.report-primary-table) {
+            .report-print-area > .report-section:not(.report-summary):not(.report-primary-table):not(.report-crew-replacement) {
 
 
                   display: none !important;
@@ -1315,7 +1315,28 @@
             }
 
 
-            .report-print-area .report-primary-table ~ .report-section:not(.report-primary-table) {
+            .report-print-area .report-crew-replacement {
+
+
+                  display: block !important;
+
+
+                  visibility: visible !important;
+
+
+            }
+
+
+            .report-print-area .report-crew-replacement * {
+
+
+                  visibility: visible !important;
+
+
+            }
+
+
+            .report-print-area .report-primary-table ~ .report-section:not(.report-primary-table):not(.report-crew-replacement) {
 
 
                   display: none !important;
@@ -2491,17 +2512,16 @@
 </div>
 
 
-{{-- TABEL PERSENTASE PENGGUNAAN USER --}}
+{{-- TABEL PERSENTASE PENGGUNAAN NAMA CREW --}}
 <div class="card report-section report-primary-table report-user-usage">
     <div class="report-section-header">
         <div>
-            <h3>Persentase Penggunaan User</h3>
+            <h3>Persentase Penggunaan Nama Crew</h3>
             <p>
-                Persentase dihitung dari gabungan login berhasil dan aktivitas aplikasi
-                (logbook, pemeriksaan checklist, pengisian personel, dan keterangan harian)
-                pada rentang tanggal yang dipilih.
-                Total login: {{ number_format($totalLoginUser ?? 0) }} ·
-                Total aktivitas: {{ number_format($totalAktivitasUser ?? 0) }}.
+                Persentase dihitung berdasarkan frekuensi nama personel yang diinput
+                pada tabel Crew di halaman Checklist, sesuai studio dan rentang tanggal
+                yang dipilih. Nama yang sama digabung menjadi satu.
+                Total pengisian nama crew: {{ number_format($totalPengisianCrew ?? 0) }}.
             </p>
         </div>
     </div>
@@ -2511,80 +2531,45 @@
             <thead>
                 <tr>
                     <th>NO.</th>
-                    <th>NAMA USER</th>
-                    <th>PERSENTASE PENGGUNAAN</th>
+                    <th>NAMA CREW</th>
+                    <th>PERSENTASE PENGISIAN</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse ($rekapPenggunaanUser as $user)
+                @forelse ($rekapCrew as $crew)
                     @php
-                        $persentaseUser = min(100, max(0, (float) $user->persentase_penggunaan));
+                        $persentaseCrew = min(100, max(0, (float) $crew->persentase));
                     @endphp
                     <tr>
                         <td>{{ $loop->iteration }}</td>
-                        <td><strong>{{ $user->name ?: 'Nama user tidak tersedia' }}</strong></td>
+                        <td><strong>{{ $crew->nama_crew }}</strong></td>
                         <td>
                             <div class="report-user-progress">
                                 <div class="report-user-progress-track">
                                     <span
                                         class="report-user-progress-fill"
-                                        style="width: {{ number_format($persentaseUser, 2, '.', '') }}%;"
+                                        style="width: {{ number_format($persentaseCrew, 2, '.', '') }}%;"
                                     ></span>
                                 </div>
                                 <span class="report-user-percent">
-                                    {{ number_format($persentaseUser, 2, ',', '.') }}%
+                                    {{ number_format($persentaseCrew, 2, ',', '.') }}%
                                 </span>
                             </div>
                             <div class="report-muted" style="margin-top: 5px;">
-                                Login: {{ number_format($user->jumlah_login) }}
-                                · Aktivitas: {{ number_format($user->jumlah_aktivitas) }}
+                                Jumlah pengisian: {{ number_format($crew->jumlah_pengisian) }} kali
                             </div>
                         </td>
                     </tr>
                 @empty
                     <tr>
                         <td colspan="3" class="report-empty">
-                            Belum ada aktivitas login maupun aktivitas aplikasi
-                            pada periode yang dipilih.
+                            Belum ada nama crew yang diinput pada periode yang dipilih.
                         </td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
-</div>
-
-
-{{-- SATU TANDA TANGAN DI BAGIAN BAWAH LAPORAN --}}
-
-
-<div class="report-approval">
-
-
-    <div class="report-approval-space"></div>
-
-
-    <div class="report-approval-sign">
-
-
-        <p>Mengetahui,</p>
-
-
-        <p>Kepala Tim</p>
-
-
-        {{-- Tanda tangan Reinhard Bonie akan ditambahkan setelah file gambar tersedia. --}}
-
-
-        <div class="report-approval-blank"></div>
-
-
-        <strong>Reinhard Bonie</strong>
-
-
-    </div>
-
-
 </div>
 
 
@@ -2794,6 +2779,162 @@
 
 
       </div>
+
+
+</div>
+
+
+{{-- LAPORAN CREW PENGGANTI --}}
+
+
+<div class="card report-section report-crew-replacement">
+
+
+      <div class="report-section-header">
+
+
+            <div>
+
+
+                  <h3>Laporan Crew Pengganti</h3>
+
+
+                  <p>
+
+
+                        Daftar crew pengganti berdasarkan studio dan tanggal.
+
+
+                  </p>
+
+
+            </div>
+
+
+      </div>
+
+
+      <div class="report-table-scroll">
+
+
+            <table class="report-data-table">
+
+
+                  <thead>
+
+
+                        <tr>
+
+
+                              <th>TANGGAL</th>
+
+
+                              <th>STUDIO</th>
+
+
+                              <th>UNIT KERJA</th>
+
+
+                              <th>NAMA CREW PENGGANTI</th>
+
+
+                        </tr>
+
+
+                  </thead>
+
+
+                  <tbody>
+
+
+                        @forelse ($laporanCrewPengganti as $crewPengganti)
+
+
+                              <tr>
+
+
+                                    <td>{{ \Carbon\Carbon::parse($crewPengganti->tanggal)->format('d/m/Y') }}</td>
+
+
+                                    <td>{{ $crewPengganti->studio }}</td>
+
+
+                                    <td>{{ $crewPengganti->unit_kerja ?: '-' }}</td>
+
+
+                                    <td>
+
+
+                                          <strong>{{ $crewPengganti->crew_pengganti ?: $crewPengganti->nama_crew }}</strong>
+
+
+                                    </td>
+
+
+                              </tr>
+
+
+                        @empty
+
+
+                              <tr>
+
+
+                                    <td colspan="4" class="report-empty">
+
+
+                                          Belum ada data crew pengganti untuk filter ini.
+
+
+                                    </td>
+
+
+                              </tr>
+
+
+                        @endforelse
+
+
+                  </tbody>
+
+
+            </table>
+
+
+      </div>
+
+
+</div>
+
+
+{{-- SATU TANDA TANGAN DI BAGIAN BAWAH LAPORAN --}}
+
+
+<div class="report-approval">
+
+
+    <div class="report-approval-space"></div>
+
+
+    <div class="report-approval-sign">
+
+
+        <p>Mengetahui,</p>
+
+
+        <p>Kepala Tim</p>
+
+
+        {{-- Tanda tangan Reinhard Bonie akan ditambahkan setelah file gambar tersedia. --}}
+
+
+        <div class="report-approval-blank"></div>
+
+
+        <strong>Reinhard Bonie</strong>
+
+
+    </div>
 
 
 </div>
