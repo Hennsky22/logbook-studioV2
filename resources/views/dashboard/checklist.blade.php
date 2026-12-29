@@ -3544,23 +3544,12 @@
 
         <div class="header-info">
 
-
+            <a href="{{ url('/dashboard') }}" class="btn-back"><span>←</span> Kembali ke Dashboard</a>
 
             <div class="date-badge">
-
-
-
                 <span>📅</span>
-
-
-
                 {{ \Carbon\Carbon::parse($tanggal)->translatedFormat('d F Y') }}
-
-
-
             </div>
-
-
 
             <div class="user-badge">
 
@@ -3765,17 +3754,11 @@
     <input type="hidden" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}">
 </form>
 
-<form id="addCrewPenggantiForm" method="POST" action="{{ route('dashboard.checklist.replacements.store') }}">
+<form id="crewPersonnelForm" method="POST" action="{{ route('dashboard.checklist.crew') }}">
     @csrf
     <input type="hidden" name="studio" value="{{ $studio }}">
+    <input type="hidden" id="crewPersonnelDate" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}">
 </form>
-@foreach($crewPengganti as $pengganti)
-    <form id="editCrewPengganti{{ $pengganti->id }}" method="POST" action="{{ route('dashboard.checklist.replacements.update', $pengganti->id) }}">
-        @csrf
-        @method('PUT')
-        <input type="hidden" name="studio" value="{{ $studio }}">
-    </form>
-@endforeach
 
 <form id="checklistMainForm" action="{{ route('dashboard.checklist.all') }}"
 
@@ -3851,13 +3834,12 @@
 
                                 <div id="crewForm" style="margin-bottom:14px;">
 
-
-
-                    <label for="tanggal_crew" style="display:block;font-weight:700;color:#315c52;margin-bottom:8px;">Tanggal Personel Unit Kerja</label>
-
-
-
-                    <input type="date" id="tanggal_crew" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}" min="{{ $tanggal }}" required class="form-control" style="max-width:220px;margin-bottom:12px;">
+                    <div style="display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                        <div style="flex:1;min-width:180px;">
+                            <label for="tanggal_crew" style="display:block;font-weight:700;color:#315c52;margin-bottom:8px;">Tanggal Personel Unit Kerja</label>
+                            <input type="date" id="tanggal_crew" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}" required class="form-control" style="max-width:220px;">
+                        </div>
+                    </div>
 
 
 
@@ -3889,17 +3871,29 @@
 
 
 
-                                        <td><strong>{{ $crew }}</strong></td>
+                                        <td>
+                                            <div class="unit-name-inline">
+                                                <span class="unit-name-label" id="unitLabel{{ $index }}">{{ $crew->nama_crew }}</span>
+                                                <input type="text" id="unitInput{{ $index }}" form="updateCrewUnit{{ $index }}" name="nama_crew" value="{{ $crew->nama_crew }}" maxlength="100" required class="crew-unit-input unit-name-edit-input" style="display:none;font-weight:700;">
+                                                <button type="button" class="crew-unit-name-edit" data-input="unitInput{{ $index }}" data-label="unitLabel{{ $index }}" data-form="updateCrewUnit{{ $index }}" title="Edit nama unit kerja" aria-label="Edit nama unit kerja">✎</button>
+                                            </div>
+                                        </td>
 
 
 
                                         <td>
-                                            <input
-                                                type="text"
-                                                name="crew[{{ $crew }}]"
-                                                value=""
-                                                autocomplete="off"
-                                            >
+                                            <div class="crew-inline-edit">
+                                                <input
+                                                    type="text"
+                                                    id="crewInput{{ $index }}"
+                                                    data-unit-name="{{ $crew->nama_crew }}"
+                                                    name="crew[{{ $crew->nama_crew }}]"
+                                                    value="{{ old('crew.' . $crew->nama_crew, '') }}"
+                                                    autocomplete="off"
+                                                    class="crew-unit-input crew-name-manual-input"
+                                                    style="pointer-events:auto; cursor:text;"
+                                                    >
+                                            </div>
                                         </td>
                                     </tr>
 
@@ -3925,11 +3919,11 @@
 
 
 
-                <p style="font-size:12px;color:#89948f;margin:0 0 12px;">Pilih tanggal lain untuk melihat atau mengubah personel pada tanggal tersebut. Hanya satu tabel tanggal yang ditampilkan.</p>
-
-                <div style="display:flex;justify-content:flex-start;margin:18px 0 4px;">
-                    <a href="{{ url('/dashboard') }}" class="btn-back"><span>←</span> Kembali ke Dashboard</a>
+                <div style="display:flex;justify-content:flex-end;margin:12px 0;">
+                    <button type="button" id="saveCrewPersonnelButton" class="btn-add-crew-unit" style="min-width:150px;">Simpan Nama Crew</button>
                 </div>
+                <p style="font-size:12px;color:#89948f;margin:0 0 12px;">Nama crew bisa langsung diketik pada kolom. Setelah selesai, tekan Simpan Nama Crew.</p>
+
 
             </section>
 
@@ -3941,10 +3935,11 @@
                 </div>
 
                 <div class="add-crew-unit-form" style="margin-bottom:16px;">
-                    <input form="addCrewPenggantiForm" type="text" name="unit_kerja" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" placeholder="Unit kerja">
-                    <input form="addCrewPenggantiForm" type="text" name="nama_crew" class="form-control" maxlength="100" required pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" placeholder="Nama crew pengganti">
-                    <button form="addCrewPenggantiForm" type="submit" class="btn-add-crew-unit">+ Tambah Crew</button>
+                    <input type="text" id="newReplacementUnit" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]*" placeholder="Unit kerja">
+                    <input type="text" id="newReplacementName" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" placeholder="Nama crew pengganti">
+                    <button type="button" id="addReplacementRowButton" class="btn-add-crew-unit">+ Tambah Crew</button>
                 </div>
+                <p style="font-size:12px;color:#89948f;margin:-6px 0 12px;">Crew pengganti baru akan tersimpan saat tombol Simpan Semua Pemeriksaan ditekan.</p>
 
                 <div style="width:100%;min-width:0;">
                     <table class="crew-table replacement-table">
@@ -3967,12 +3962,12 @@
                                         <summary>Edit data</summary>
                                         <div class="crew-edit-fields">
                                             <label>Unit Kerja
-                                                <input form="editCrewPengganti{{ $pengganti->id }}" type="text" name="unit_kerja" value="{{ $pengganti->unit_kerja }}" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+">
+                                                <input form="checklistMainForm" type="text" name="crew_pengganti_existing[{{ $pengganti->id }}][unit_kerja]" value="{{ $pengganti->unit_kerja }}" class="form-control" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]*">
                                             </label>
                                             <label>Nama Crew Pengganti
-                                                <input form="editCrewPengganti{{ $pengganti->id }}" type="text" name="nama_crew" value="{{ $pengganti->crew_pengganti }}" class="form-control" maxlength="100" required pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+">
+                                                <input form="checklistMainForm" type="text" name="crew_pengganti_existing[{{ $pengganti->id }}][nama_crew]" value="{{ $pengganti->crew_pengganti }}" class="form-control" maxlength="100" required pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+">
                                             </label>
-                                            <button type="submit" form="editCrewPengganti{{ $pengganti->id }}" class="btn-add-crew-unit">Simpan</button>
+                                            <small style="font-size:11px;color:#89948f;">Perubahan ikut tersimpan saat Simpan Semua Pemeriksaan.</small>
                                         </div>
                                     </details>
                                 </td>
@@ -4918,7 +4913,101 @@
 
 </form>
 
+{{-- Form update unit kerja ditempatkan di luar form checklist utama. --}}
+@foreach($crewList as $index => $crew)
+    <form id="updateCrewUnit{{ $index }}" method="POST" action="{{ route('dashboard.checklist.crew-units.update', ['id' => $crew->id]) }}" style="display:none;">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="studio" value="{{ $studio }}">
+        <input type="hidden" name="tanggal_crew" value="{{ old('tanggal_crew', $tanggalCrew) }}">
+    </form>
+@endforeach
+
 </div>
+
+<style>
+/* Header: tombol kembali, tanggal, dan profil sejajar dengan tinggi seragam. */
+.checklist-header .header-info { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+.checklist-header .header-info .btn-back,
+.checklist-header .header-info .date-badge,
+.checklist-header .header-info .user-badge { box-sizing:border-box; min-height:42px; height:42px; margin:0 !important; padding:0 14px !important; display:inline-flex; align-items:center; justify-content:center; border-radius:10px; white-space:nowrap; }
+.checklist-header .header-info .btn-back { background:#e8efea !important; color:#245b56 !important; border:1px solid #dce7df !important; font-size:13px; font-weight:600; text-decoration:none; box-shadow:none !important; }
+.checklist-header .header-info .btn-back span { color:#245b56 !important; }
+.crew-inline-edit { display:flex; align-items:center; gap:6px; width:100%; min-width:0; }
+.crew-inline-edit .crew-unit-input { flex:1 1 auto; min-width:0; width:100%; }
+.crew-name-manual-input { pointer-events:auto !important; cursor:text !important; user-select:text !important; opacity:1 !important; }
+.crew-name-manual-input:disabled, .crew-name-manual-input[readonly] { background:#fff !important; color:#263b35 !important; }
+.crew-inline-icon, .crew-unit-name-edit { flex:0 0 28px; width:28px; height:32px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:7px; background:transparent; color:#198754 !important; padding:0; cursor:pointer; font-size:22px; font-weight:700; line-height:1; }
+.crew-inline-icon:hover, .crew-unit-name-edit:hover { background:#e8f3ed; }
+/* Nama unit tampil sebagai teks; ikon selalu menempel tepat setelah teks. */
+.unit-name-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.unit-name-label {
+    display: inline-block;
+    max-width: min(240px, calc(100vw - 190px));
+    font-weight: 700;
+    color: #263b35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+.unit-name-edit-input {
+    flex: 0 1 220px;
+    min-width: 90px;
+    width: 220px;
+    max-width: calc(100% - 35px);
+}
+.crew-table td { vertical-align: middle; }
+.crew-table td:nth-child(2) { min-width: 0; }
+.crew-unit-name-edit {
+    flex: 0 0 25px;
+    width: 25px;
+    height: 28px;
+    color: #168653 !important;
+    font-size: 19px;
+    line-height: 1;
+    border-radius: 6px;
+}
+.crew-unit-name-edit:hover { background: #e7f3ec; }
+@media(max-width:760px) { .checklist-header .header-info { justify-content:flex-start; gap:8px; } .checklist-header .header-info .btn-back, .checklist-header .header-info .date-badge, .checklist-header .header-info .user-badge { min-height:40px; height:40px; padding:0 11px !important; font-size:12px; } }
+/* Kolom Nama Crew dibuat rata tengah agar tabel lebih seimbang. */
+.crew-table th:nth-child(3) {
+    text-align: center !important;
+}
+.crew-table td:nth-child(3) {
+    text-align: center !important;
+}
+.crew-table td:nth-child(3) .crew-inline-edit {
+    justify-content: center;
+    width: 100%;
+    margin: 0 auto;
+}
+.crew-table td:nth-child(3) .crew-name-manual-input {
+    display: block;
+    width: 86%;
+    max-width: 270px;
+    min-width: 0;
+    margin: 0 auto;
+    box-sizing: border-box;
+    text-align: left;
+}
+@media (max-width: 600px) {
+    .crew-table td:nth-child(3) .crew-name-manual-input {
+        width: 94%;
+        max-width: none;
+    }
+}
+
+</style>
 
 <script>
 
@@ -4929,6 +5018,45 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
     const crewDate = document.getElementById('tanggal_crew');
+    const crewPersonnelDate = document.getElementById('crewPersonnelDate');
+    if (crewDate && crewPersonnelDate) {
+        crewPersonnelDate.value = crewDate.value;
+        crewDate.addEventListener('change', function () {
+            crewPersonnelDate.value = crewDate.value;
+        });
+    }
+
+    // Kirim data crew secara eksplisit melalui form tersendiri.
+    // Ini menghindari konflik form karena tabel berada di dalam form checklist utama.
+    const crewPersonnelForm = document.getElementById('crewPersonnelForm');
+    const saveCrewPersonnelButton = document.getElementById('saveCrewPersonnelButton');
+    if (crewPersonnelForm && saveCrewPersonnelButton) {
+        saveCrewPersonnelButton.addEventListener('click', function () {
+            crewPersonnelForm.querySelectorAll('.generated-crew-field').forEach(function (field) {
+                field.remove();
+            });
+
+            document.querySelectorAll('.crew-name-manual-input').forEach(function (input) {
+                const unitName = input.getAttribute('data-unit-name');
+                if (!unitName) return;
+
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.className = 'generated-crew-field';
+                hidden.name = 'crew[' + unitName + ']';
+                hidden.value = input.value;
+                crewPersonnelForm.appendChild(hidden);
+            });
+
+            const selectedDate = document.getElementById('tanggal_crew');
+            const hiddenDate = document.getElementById('crewPersonnelDate');
+            if (selectedDate && hiddenDate) hiddenDate.value = selectedDate.value;
+
+            saveCrewPersonnelButton.disabled = true;
+            saveCrewPersonnelButton.textContent = 'Menyimpan...';
+            HTMLFormElement.prototype.submit.call(crewPersonnelForm);
+        });
+    }
 
 
 
@@ -4988,6 +5116,45 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Validasi checklist dan konfirmasi penyimpanan.
 
+    // Crew pengganti baru hanya ditambahkan ke form; penyimpanan dilakukan bersama checklist utama.
+    const addReplacementRowButton = document.getElementById('addReplacementRowButton');
+    const newReplacementUnit = document.getElementById('newReplacementUnit');
+    const newReplacementName = document.getElementById('newReplacementName');
+    const replacementTableBody = document.querySelector('.replacement-table tbody');
+    let replacementRowIndex = 0;
+
+    if (addReplacementRowButton && replacementTableBody) {
+        addReplacementRowButton.addEventListener('click', function () {
+            const unit = (newReplacementUnit?.value || '').trim();
+            const name = (newReplacementName?.value || '').trim();
+            if (!name) {
+                newReplacementName?.focus();
+                alert('Isi nama crew pengganti terlebih dahulu.');
+                return;
+            }
+
+            const emptyRow = replacementTableBody.querySelector('td[colspan="4"]');
+            if (emptyRow) emptyRow.closest('tr')?.remove();
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>Baru</td>
+                <td><input form="checklistMainForm" type="hidden" name="crew_pengganti_baru[${replacementRowIndex}][unit_kerja]" value=""><span class="replacement-unit-label"></span></td>
+                <td><input form="checklistMainForm" type="hidden" name="crew_pengganti_baru[${replacementRowIndex}][nama_crew]" value=""><span class="replacement-name-label"></span></td>
+                <td><button type="button" class="btn-add-crew-unit remove-replacement-row">Hapus</button></td>`;
+            row.querySelector('input[name$="[unit_kerja]"]').value = unit;
+            row.querySelector('input[name$="[nama_crew]"]').value = name;
+            row.querySelector('.replacement-unit-label').textContent = unit || '-';
+            row.querySelector('.replacement-name-label').textContent = name;
+            row.querySelector('.remove-replacement-row').addEventListener('click', () => row.remove());
+            replacementTableBody.appendChild(row);
+            replacementRowIndex++;
+            newReplacementUnit.value = '';
+            newReplacementName.value = '';
+            newReplacementName.focus();
+        });
+    }
+
     const checklistForm = document.getElementById('checklistMainForm');
 
     const confirmModal = document.getElementById('confirmSaveModal');
@@ -5005,6 +5172,37 @@ document.addEventListener('DOMContentLoaded', function () {
         document.body.appendChild(confirmModal);
     }
 
+
+
+    // Edit nama UNIT KERJA: ikon pensil membuka input; klik centang untuk menyimpan.
+    document.querySelectorAll('.crew-unit-name-edit').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const input = document.getElementById(button.dataset.input);
+            const label = document.getElementById(button.dataset.label);
+            const form = document.getElementById(button.dataset.form);
+            if (!input || !label || !form) return;
+
+            // Tampilan awal hanya teks. Klik pensil baru membuka kotak input.
+            if (input.style.display === 'none' || !input.style.display) {
+                input.style.display = 'block';
+                label.style.display = 'none';
+                input.focus();
+                input.select();
+                button.textContent = '✓';
+                button.title = 'Simpan nama unit kerja';
+                button.setAttribute('aria-label', 'Simpan nama unit kerja');
+                return;
+            }
+
+            if (!input.value.trim()) {
+                input.reportValidity();
+                return;
+            }
+
+            input.value = input.value.trim();
+            form.requestSubmit();
+        });
+    });
 
 
     if (checklistForm) {

@@ -77,15 +77,12 @@ class ChecklistPemeriksaanController extends Controller
         // Mengambil daftar unit kerja dari pengaturan Admin.
         $crewList = StudioCrew::where('studio', $studio)
             ->orderBy('nama_crew')
-            ->pluck('nama_crew')
-            ->all();
-
-        // Crew pengganti ditampilkan khusus untuk studio dan tanggal hari ini.
-        // Data tanggal sebelumnya tetap tersimpan untuk kebutuhan laporan admin.
-        $crewPengganti = CrewPengganti::where('studio', $studio)
-            ->whereDate('tanggal', $tanggal)
-            ->orderBy('id')
             ->get();
+
+        // Crew Pengganti di halaman checklist adalah daftar sementara.
+        // Data tersimpan tetap berada di database untuk laporan admin,
+        // tetapi tidak dimunculkan kembali setelah halaman dibuka/di-refresh.
+        $crewPengganti = collect();
 
         return view('dashboard.checklist', compact(
             'tanggal',
@@ -175,7 +172,6 @@ class ChecklistPemeriksaanController extends Controller
             'tanggal_crew' => [
                 'required',
                 'date_format:Y-m-d',
-                'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
             ],
             'crew' => [
                 'required',
@@ -240,7 +236,6 @@ class ChecklistPemeriksaanController extends Controller
             'tanggal_crew' => [
                 'nullable',
                 'date_format:Y-m-d',
-                'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
             ],
             'nama_crew' => [
                 'required',
@@ -271,6 +266,48 @@ class ChecklistPemeriksaanController extends Controller
                     ?? now('Asia/Jakarta')->toDateString(),
             ])
             ->with('success', 'Unit kerja berhasil ditambahkan.');
+    }
+
+    /**
+     * Mengubah nama unit kerja tanpa menghapus riwayat personel sebelumnya.
+     */
+    public function updateCrewUnit(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'studio' => ['required', 'string', Rule::in(self::STUDIOS)],
+            'tanggal_crew' => ['nullable', 'date_format:Y-m-d'],
+            'nama_crew' => [
+                'required', 'string', 'max:100',
+                'regex:/^[\pL\s.\'-]+$/u',
+            ],
+        ], [
+            'nama_crew.regex' => 'Nama unit kerja hanya boleh berisi huruf, spasi, titik, apostrof, atau tanda hubung.',
+        ]);
+
+        $unit = StudioCrew::where('studio', $validated['studio'])->findOrFail($id);
+        $namaLama = $unit->nama_crew;
+        $namaBaru = trim($validated['nama_crew']);
+
+        $sudahAda = StudioCrew::where('studio', $validated['studio'])
+            ->where('nama_crew', $namaBaru)
+            ->where('id', '!=', $unit->id)
+            ->exists();
+
+        if ($sudahAda) {
+            return back()->withErrors(['nama_crew' => 'Nama unit kerja tersebut sudah digunakan di studio ini.']);
+        }
+
+        DB::transaction(function () use ($unit, $namaLama, $namaBaru, $validated) {
+            $unit->update(['nama_crew' => $namaBaru]);
+            ChecklistCrewHarian::where('studio', $validated['studio'])
+                ->where('nama_crew', $namaLama)
+                ->update(['nama_crew' => $namaBaru]);
+        });
+
+        return redirect()->route('dashboard.checklist', [
+            'studio' => $validated['studio'],
+            'tanggal_crew' => $validated['tanggal_crew'] ?? now('Asia/Jakarta')->toDateString(),
+        ])->with('success', 'Nama unit kerja berhasil diperbarui.');
     }
 
     /*
@@ -536,6 +573,13 @@ public function storeAll(Request $request)
             'mimes:jpg,jpeg,png,webp',
             'max:2048',
         ],
+        // Crew pengganti disimpan bersama tombol Simpan Semua Pemeriksaan.
+        'crew_pengganti_existing' => ['nullable', 'array'],
+        'crew_pengganti_existing.*.unit_kerja' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\s.\'-]*$/u'],
+        'crew_pengganti_existing.*.nama_crew' => ['required', 'string', 'max:100', 'regex:/^[\pL\s.\'-]+$/u'],
+        'crew_pengganti_baru' => ['nullable', 'array'],
+        'crew_pengganti_baru.*.unit_kerja' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\s.\'-]*$/u'],
+        'crew_pengganti_baru.*.nama_crew' => ['required', 'string', 'max:100', 'regex:/^[\pL\s.\'-]+$/u'],
     ], [
         'pemeriksaan.*.kondisi.required' =>
             'Semua kondisi barang wajib dipilih sebelum menyimpan.',
@@ -687,6 +731,40 @@ public function storeAll(Request $request)
                     'waktu_submit' => now('Asia/Jakarta'),
                 ]
             );
+
+            /*
+            |--------------------------------------------------------------------------
+            | SIMPAN CREW PENGGANTI BERSAMA PEMERIKSAAN
+            |--------------------------------------------------------------------------
+            */
+            foreach (($validated['crew_pengganti_existing'] ?? []) as $replacementId => $data) {
+                $replacement = CrewPengganti::where('studio', $studio)
+                    ->whereDate('tanggal', $today)
+                    ->find($replacementId);
+
+                if ($replacement) {
+                    $replacement->update([
+                        'unit_kerja' => trim($data['unit_kerja'] ?? ''),
+                        'nama_crew' => trim($data['nama_crew']),
+                        'crew_pengganti' => trim($data['nama_crew']),
+                    ]);
+                }
+            }
+
+            foreach (($validated['crew_pengganti_baru'] ?? []) as $data) {
+                $namaCrew = trim($data['nama_crew'] ?? '');
+                if ($namaCrew === '') {
+                    continue;
+                }
+
+                CrewPengganti::create([
+                    'studio' => $studio,
+                    'tanggal' => $today,
+                    'unit_kerja' => trim($data['unit_kerja'] ?? ''),
+                    'nama_crew' => $namaCrew,
+                    'crew_pengganti' => $namaCrew,
+                ]);
+            }
         });
 
     } catch (\Throwable $e) {

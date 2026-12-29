@@ -330,6 +330,12 @@ Route::middleware(['auth', 'role:kepala_studio'])
             'storeCrewUnit'
         ])->name('checklist.crew-units.store');
 
+        // Edit nama unit kerja per studio
+        Route::put('/checklist/unit-kerja/{id}', [
+            ChecklistPemeriksaanController::class,
+            'updateCrewUnit'
+        ])->whereNumber('id')->name('checklist.crew-units.update');
+
         // Crew pengganti
         Route::post('/checklist/crew-pengganti', [
             ChecklistPemeriksaanController::class,
